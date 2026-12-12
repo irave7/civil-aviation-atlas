@@ -126,9 +126,8 @@ struct FlightDeckStick: View {
     @Binding var flight: FlightSimulation
     let column: FlightCockpitLayout.Column
     let assisted: Bool
-    @GestureState private var touch: DragGesture.Value?
+    @State private var touch: CGSize?
     @State private var trim: CGSize?
-    @State private var firstTap: (time: Date, point: CGPoint)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -162,9 +161,11 @@ struct FlightDeckStick: View {
             }
             .position(x: space.size.width / 2, y: space.size.height / 2)
             .contentShape(Rectangle())
-            .gesture(gesture(limit: limit))
-            .onChange(of: assisted) { _, _ in firstTap = nil; trim = nil }
-            .onChange(of: touch == nil) { _, ended in if ended { trim = nil } }
+            .overlay {
+                StickSurface(move: { update($0, limit: limit) }, center: center)
+                    .allowsHitTesting(!assisted)
+            }
+            .onChange(of: assisted) { _, _ in touch = nil; trim = nil }
         }
         .disabled(assisted)
         .accessibilityElement(children: .ignore)
@@ -188,41 +189,19 @@ struct FlightDeckStick: View {
     }
 
     private func deflection(limit: CGFloat) -> CGSize {
-        let delta = touch?.translation ?? .zero
+        let delta = touch ?? .zero
         let ratio = max(1, hypot(delta.width, delta.height) / limit)
         return CGSize(width: delta.width / ratio, height: delta.height / ratio)
     }
 
-    private func gesture(limit: CGFloat) -> some Gesture {
-        // Classify both taps and movement in a single touch stream so an
-        // in-progress spring animation cannot intercept the second contact.
-        DragGesture(minimumDistance: 0)
-            .updating($touch) { value, state, _ in state = value }
-            .onChanged { value in
-                guard !assisted, hypot(value.translation.width, value.translation.height) >= 2 else { return }
-                firstTap = nil
-                let start = trim ?? CGSize(width: flight.bank, height: flight.pitch)
-                if trim == nil { trim = start }
-                // Relative movement permits small corrections without jumping at first contact.
-                let gain = max(42, limit * 1.6)
-                flight.pitch = min(20, max(-20, start.height + value.translation.height * 20 / gain))
-                flight.bank = min(30, max(-30, start.width + value.translation.width * 30 / gain))
-            }
-            .onEnded { value in
-                defer { trim = nil }
-                guard !assisted, trim == nil,
-                      hypot(value.translation.width, value.translation.height) < 2 else {
-                    firstTap = nil
-                    return
-                }
-                if let first = firstTap, value.time.timeIntervalSince(first.time) <= 0.42,
-                   hypot(value.location.x - first.point.x, value.location.y - first.point.y) <= 24 {
-                    center()
-                    firstTap = nil
-                } else {
-                    firstTap = (value.time, value.location)
-                }
-            }
+    private func update(_ delta: CGSize?, limit: CGFloat) {
+        guard !assisted, let delta else { trim = nil; touch = nil; return }
+        let start = trim ?? CGSize(width: flight.bank, height: flight.pitch)
+        if trim == nil { trim = start }
+        touch = delta
+        let gain = max(42, limit * 1.6)
+        flight.pitch = min(20, max(-20, start.height + delta.height * 20 / gain))
+        flight.bank = min(30, max(-30, start.width + delta.width * 30 / gain))
     }
 
     private func reading(_ title: String, _ degrees: Double) -> some View {
@@ -294,5 +273,57 @@ struct FlightDeckStick: View {
             }
         }
         .shadow(color: .black, radius: 3, y: 3)
+    }
+}
+
+/// Native touch timestamps are independent of the time spent drawing the 3D scene.
+private struct StickSurface: UIViewRepresentable {
+    var move: (CGSize?) -> Void
+    var center: () -> Void
+
+    func makeUIView(context: Context) -> Surface { Surface() }
+    func updateUIView(_ view: Surface, context: Context) {
+        view.move = move
+        view.centerStick = center
+    }
+
+    final class Surface: UIView {
+        var move: ((CGSize?) -> Void)?
+        var centerStick: (() -> Void)?
+        private var origin = CGPoint.zero
+        private var dragging = false
+        private var lastTap: (TimeInterval, CGPoint)?
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard let point = touches.first else { return }
+            origin = point.location(in: self)
+            dragging = false
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard let point = touches.first?.location(in: self) else { return }
+            let delta = CGSize(width: point.x - origin.x, height: point.y - origin.y)
+            guard dragging || hypot(delta.width, delta.height) > 3 else { return }
+            lastTap = nil
+            dragging = true
+            move?(delta)
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+            move?(nil)
+            guard !dragging, let point = touches.first else { return }
+            if let (time, location) = lastTap, point.timestamp - time < 0.48,
+               hypot(origin.x - location.x, origin.y - location.y) < 28 {
+                centerStick?()
+                lastTap = nil
+            } else {
+                lastTap = (point.timestamp, origin)
+            }
+        }
+
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+            lastTap = nil
+            move?(nil)
+        }
     }
 }

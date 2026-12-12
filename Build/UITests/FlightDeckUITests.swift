@@ -43,7 +43,9 @@ final class FlightDeckUITests: XCTestCase {
                 && throttle.value as? String == adjustedPower
         }
         capture("手动爬升 · 操纵杆与推力")
-        stick.doubleTap()
+        // Tap the centre of the grip itself, above the pitch/bank legend.
+        let grip = stick.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.41))
+        grip.doubleTap()
         expect("双击平飞") { stick.value as? String == neutral }
 
         expect("可以选择着陆档") { landing.exists && landing.isHittable && !landing.isSelected }

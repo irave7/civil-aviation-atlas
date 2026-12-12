@@ -29,8 +29,6 @@ struct FlightExplorationAircraft: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scene: ExplorationAircraftScene?
-    @State private var drawableRevision = 0
-    @State private var settledViewport = CGSize.zero
     @State private var loadedField: (id: String, scenery: FlightAirfieldScenery)?
 
     @State private var relief: FlightReliefSurface?
@@ -177,28 +175,20 @@ struct FlightExplorationAircraft: View {
                     } update: { _ in
                         pose(scene, progress: altitude == nil ? drift : 0.5, aspect: aspect)
                     }
-                    .id("\(modelKey)|\(drawableRevision)")
+                    .id(modelKey)
                     .accessibilityHidden(true)
                     .frame(width: drawableWidth, height: geometry.size.height)
                     .frame(width: geometry.size.width, height: geometry.size.height)
                     .clipped()
                     .transaction { $0.animation = nil }
                     .task(id: geometry.size) {
-                        // A paused RealityView may retain a drawable with the pre-rotation
-                        // pixel size. Rebind just the renderer after the window settles.
-                        // The same aircraft, terrain, camera and flight state stay alive.
-                        let size = geometry.size
-                        let before = scene.poseTime
-                        guard size.width > 0, size.height > 0 else { return }
-                        if settledViewport == .zero { settledViewport = size; return }
-                        do { try await Task.sleep(for: .milliseconds(320)) } catch { return }
+                        // Preserve the live entity tree. A paused camera otherwise keeps
+                        // the last drawable through the UIKit rotation transaction.
+                        do { try await Task.sleep(for: .milliseconds(420)) } catch { return }
                         guard !Task.isCancelled else { return }
-                        let old = settledViewport
-                        settledViewport = size
-                        if before == scene.poseTime && (abs(old.width - size.width) > 1 || abs(old.height - size.height) > 1) {
-                            drawableRevision &+= 1
-                        }
-                        scene.refreshProjection()
+                        scene.refreshProjection(offset: 0.015)
+                        defer { scene.refreshProjection() }
+                        try? await Task.sleep(for: .milliseconds(100))
                     }
                 } else {
                     ProgressView().tint(.white)
@@ -235,7 +225,6 @@ struct FlightExplorationAircraft: View {
 @MainActor
 private final class ExplorationAircraftScene {
     let modelKey: String
-    private(set) var poseTime = 0.0
     let world = Entity()
 
     private let camera = PerspectiveCamera()
@@ -271,9 +260,9 @@ private final class ExplorationAircraftScene {
         addLight(from: [-2, 5, 5], intensity: 1_650, color: UIColor(red: 0.69, green: 0.96, blue: 1, alpha: 1))
     }
 
-    func refreshProjection() {
+    func refreshProjection(offset: Float = 0) {
         camera.camera = PerspectiveCameraComponent(
-            near: 0.3, far: 108_000, fieldOfViewInDegrees: Self.fieldOfView,
+            near: 0.3, far: 108_000, fieldOfViewInDegrees: Self.fieldOfView + offset,
             fieldOfViewOrientation: .vertical
         )
     }
@@ -282,7 +271,6 @@ private final class ExplorationAircraftScene {
               fan: Float, clock: Double, angle: FlightChaseCamera, aspect: Float, field: FlightAirfieldFrame?,
               scenery: FlightAirfieldScenery?, surface: FlightReliefSurface?, frame: FlightReliefFrame?,
               terrainWeight: Float, cockpit: Bool, zoom: Float) {
-        poseTime = clock
         if installedSite !== scenery?.root {
             installedSite?.removeFromParent()
             if let scenery { world.addChild(scenery.root) }

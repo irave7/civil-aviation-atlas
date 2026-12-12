@@ -8,6 +8,7 @@ The scene is authored in meters, local east/north/up, exactly matching AirportSi
 import argparse
 import json
 import math
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -194,6 +195,19 @@ def runway(collection, strip, project):
     center = xy(project((strip['lat'],strip['lon'])))
     a, b = center-direction*(L/2), center+direction*(L/2)
     pavement, marks, lamps = Part(), Part(), Part()
+    label = 'Runway_' + strip['id'].replace('/','_')
+    axis = dict(id=strip['id'],center=list(center),direction=list(direction),length=L,width=W,
+                surface_z=0,status=strip.get('status',''))
+    surface = (strip.get('surface') or '').upper()
+    ground = {'WATER':'sky','泥土':'sand','GVL':'apron','草地':'sod'}.get(surface)
+    if surface.startswith('GRS'):
+        ground = 'sod'
+    if ground:
+        # An unpaved strip is shown as a surface only. Do not invent painted
+        # numbers, asphalt shoulders, edge lights, tyre marks or threshold bars.
+        pavement.strip(a,b,W,0,ground)
+        pavement.make(collection,label+'_Deck',center,length_m=L,width_m=W,heading_deg=strip['heading'])
+        return axis
     pavement.strip(a,b,W+11,-.06,'shoulder')
     pavement.strip(a,b,W,0,'runway')
     for side in [-1,1]:
@@ -205,8 +219,16 @@ def runway(collection, strip, project):
             lamps.cone(loc,.24,.37,.15,.15,'lamp',6)
     for i in range(92,int(L)-92,60):
         marks.strip(a+direction*i,a+direction*min(L-92,i+30),.86,.035,'paint')
-    for p, d, end in zip([a,b],[direction,-direction],strip['id'].split('/')):
-        station_marks(marks,end,p,d,W)
+    # A catalogue key may be an OSM feature reference or an unknown label.
+    # Both thresholds still exist, but only conventional designators are painted.
+    ends = (strip['id'].split('/')+['',''])[:2]
+    first = re.fullmatch(r'(0?[1-9]|[12][0-9]|3[0-6])[LCR]?',ends[0])
+    if first and ends[1] and cos(angle-radians(int(first[1])*10))<0:
+        # A few sources supply the reciprocal bearing for the first threshold.
+        ends.reverse()
+    for p,d,end in zip([a,b],[direction,-direction],ends):
+        if re.fullmatch(r'(?:0?[1-9]|[12][0-9]|3[0-6])[LCR]?',end):
+            station_marks(marks,end.zfill(3 if end[-1].isalpha() else 2),p,d,W)
         keys = 8 if W>=55 else 6 if W>=40 else 4
         for side in [-1,1]:
             for k in range(1,keys+1):
@@ -223,11 +245,9 @@ def runway(collection, strip, project):
                 for k in range(9):
                     edge = p + n*(side*(3+k*.49))
                     pavement.strip(edge + d*(190+k*14), edge + d*(510+(k*31)%240), .35,.014,'tyre')
-    label = 'Runway_' + strip['id'].replace('/','_')
     for part,suffix in ((pavement,'Deck'),(marks,'Markings'),(lamps,'Lights')):
         part.make(collection,label+'_'+suffix,center,length_m=L,width_m=W,heading_deg=strip['heading'])
-    return dict(id=strip['id'],center=list(center),direction=list(direction),length=L,width=W,
-                surface_z=0,status=strip.get('status',''))
+    return axis
 
 
 def apron_and_taxi(collection, features):
@@ -365,7 +385,141 @@ def write_bays(out,catalog,codes):
     filename.write_text(json.dumps(bays,indent=2,sort_keys=True)+'\n')
 
 
-def terminal(parent, code, feature, shape, pivot, apron):
+def layout_axes(code, shape):
+    # A runway is often oblique to the terminal. Align the halls to the actual long wall.
+    if code in ('SHA','SIN','PKX'):
+        return hall_axes(code)
+    rectangle = list(shape.minimum_rotated_rectangle.exterior.coords)
+    a,b = max(pairs(rectangle),key=lambda e:(xy(e[0])-xy(e[1])).length)
+    u = (xy(b)-xy(a)).normalized()
+    if u.x<0:
+        u = -u
+    return u,normal(u)
+
+
+def lounge_details(p,u,v,floor,furniture,trim):
+    """Layered teaching vignette at the close-up target. No actual gate numbers or signage."""
+    for i in range(-8,9):
+        # Stagger floor joints and retain the contrast of the main wayfinding strip.
+        floor.strip(p+u*(1.8*i)-v*13,p+u*(1.8*i)+v*13,.014,.105,'silver')
+        floor.strip(p+v*(1.6*i)-u*15,p+v*(1.6*i)+u*15,.014,.106,'silver')
+    floor.strip(p-u*5.7-v*3.45,p-u*5.7+v*3.45,5,.112,'metal')
+    for side in (-1,1):
+        floor.strip(p-u*5.7+v*(3.51*side)+u*2.5,p-u*5.7+v*(3.51*side)-u*2.5,.06,.114,trim)
+    for row in (-2.45,0,2.45):
+        for k in range(4):
+            a=p+v*row+u*(-7.72+k*1.345)
+            furniture.beam(at(a-v*.19,.79),at(a+v*.3,.79),.047,.063,'roof')
+            furniture.beam(at(a-v*.19,.39),at(a-v*.19,.79),.047,.047,'silver')
+    # Slim column collars and placard. A second warm layer under the counter reflects the trim.
+    for z in (.19,1.11,1.27):
+        furniture.cone(p,z,z+.10,.63,.63,trim,12)
+    furniture.cone(p,.1,1.08,.634,.626,'metal',12)
+    billboard=p-v*.58
+    furniture.beam(at(billboard-u*.61,2.45),at(billboard+u*.61,2.45),.36,1.05,'dark')
+    furniture.beam(at(billboard-u*.61,3.01),at(billboard+u*.61,3.01),.365,.09,trim)
+    arrow=billboard-v*.19
+    for s in (-1,1):
+        furniture.beam(at(arrow-u*.01,2.45),at(arrow-u*.25,2.45+s*.24),.045,.065,'lamp')
+    furniture.beam(at(arrow-u*.35,2.45),at(arrow+u*.3,2.45),.045,.065,'lamp')
+    q=p+u*6.2
+    for z,paint in ((.22,'shadow'),(.46,trim),(1.12,'lamp')):
+        furniture.beam(at(q-v*2.59,z),at(q+v*2.59,z),1.435,.08,paint)
+    for s in (-1,1):
+        for k in range(3):
+            a=p+u*(1.54+1.50*k)+v*(s*2.44)
+            furniture.cone(a,.122,.17,.20,.21,'shadow',10)
+            furniture.cone(a,.16,1.04,.041,.041,'silver',8)
+            if k:
+                furniture.beam(at(a-u*1.5,.94),at(a,.94),.056,.08,trim)
+        # Planted dividers behind the waiting zone.
+        pot=p+u*(s*6.6)+v*4.45
+        furniture.cone(pot,.115,.68,.38,.51,'roof',14)
+        furniture.cone(pot,.68,.715,.48,.48,'wood',14)
+        for k in range(12):
+            a=(u*cos(k*2.40)+v*sin(k*2.40))
+            b=(v*cos(k*2.40)-u*sin(k*2.40))*.13
+            t=pot+a*(.39+.10*(k%4))
+            tip=t+a*.42
+            h=1.05+.19*(k%5)
+            furniture.face('sod' if k%2 else 'field',at(pot,.69),at(t+b,h),at(tip,h-.12),at(t-b,h))
+
+
+def compact_hall(shape, u, v, height, frame, floor, furniture, style,trim=None):
+    """Keep the walk-up bay detailed and use a lighter structural grid in outlying piers."""
+    from shapely.ops import polylabel
+    main = max(polygons(shape),key=lambda g:g.area)
+    center = xy(polylabel(main,tolerance=.5).coords[0])
+    radius = main.boundary.distance(geo.Point(center.x,center.y))
+    scale = min(1,radius/10.)
+    if scale < .29:
+        # Narrow, elongated boarding links are sometimes tagged as terminals.
+        # A handrail and an unblocked passage are more appropriate here than seats.
+        for polygon in polygons(shape):
+            for a,b in pairs(list(polygon.exterior.coords)):
+                if (xy(b)-xy(a)).length<.4:
+                    continue
+                frame.beam(at(a,.12),at(a,1.12),.12,.12,'metal')
+                frame.beam(at(a,1.10),at(b,1.10),.11,.11,'silver')
+                floor.strip(a,b,.16,.13,'amber')
+        return None
+    safe = shape.buffer(-min(4,radius*.36))
+    geo.prepare(safe)
+    x0,y0,x1,y1 = shape.bounds
+    # Bound member count independently of floor area for distant terminals.
+    pitch = max(23,sqrt(shape.area/125))
+    span = min(110,math.ceil(hypot(x1-x0,y1-y0)/pitch))
+    bases = [center]
+    for i in range(-span,span+1):
+        for j in range(-span,span+1):
+            p = center + u*(i*pitch) + v*(j*pitch)
+            if not geo.contains_xy(safe,p.x,p.y):
+                continue
+            high = max(2,height(p)-.54)
+            frame.beam(at(p,.11),at(p,high*.73),.82*scale,.82*scale,'silver')
+            for sign in (-1,1):
+                q = p + u*(sign*min(3.6,.24*high)*scale)
+                frame.beam(at(p,high*.72),at(q,height(q)-.55),.45,.48,'roof')
+            end = p+v*pitch
+            if geo.contains_xy(safe,end.x,end.y) and geo.contains_xy(safe,(p.x+end.x)/2,(p.y+end.y)/2):
+                floor.strip(p,end,.14,.125,'metal')
+                frame.beam(at(p,high*.72),at(end,(height(end)-.54)*.72),.42,.52,'metal')
+            if (i or j) and (i+j)%4==0 and len(bases)<14:
+                sample = geo.Point(p.x,p.y)
+                if shape.boundary.distance(sample)>10:
+                    bases.append(p)
+    # Counter, glazed display, individual seat squabs, backs and a continuous shared rail.
+    seat = ('chair','glass','jade','door')[style%4]
+    if trim and radius>21:
+        lounge_details(center,u,v,floor,furniture,trim)
+    for index,p in enumerate(bases):
+        q = p+u*(6.2*scale)
+        furniture.beam(at(q-v*(2.6*scale),.68),at(q+v*(2.6*scale),.68),1.42*scale,1.10,'wood')
+        furniture.beam(at(q-v*(2.7*scale),1.26),at(q+v*(2.7*scale),1.26),1.66*scale,.15,'roof')
+        furniture.beam(at(q,1.35),at(q,2.45),.14,.14,'metal')
+        furniture.beam(at(q-v*(1.1*scale),2.43),at(q+v*(1.1*scale),2.43),.19,.74,'dark')
+        if index==0:
+            for r in (-1.55,1.55):
+                x = q + v*(r*scale) - u*(.4*scale)
+                furniture.beam(at(x,1.30),at(x,1.7),.14,.1,'shadow')
+                furniture.beam(at(x-v*.28,1.7),at(x+v*.28,1.7),.10,.41,'dark')
+        for row in ((-2.45,0,2.45) if index==0 else (-1.25,1.25)):
+            a = p + (v*row-u*5.7)*scale
+            furniture.beam(at(a-u*2*scale,.42),at(a+u*2*scale,.42),.23*scale,.17,'metal')
+            for sign in (-1,1):
+                leg = a+u*(sign*1.33*scale)
+                furniture.beam(at(leg,.1),at(leg,.43),.20,.26,'shadow')
+            count = 6 if index==0 else 1
+            for k in range(count):
+                b = a + u*((k-(count-1)/2)*.67*scale)
+                arm = u*((.309 if index==0 else 1.93)*scale)
+                furniture.beam(at(b-arm,.56),at(b+arm,.56),.62*scale,.15,seat)
+                back = b+v*(.3*scale)
+                furniture.beam(at(back-arm,.91),at(back+arm,.91),.12*scale,.63,seat)
+    return center + (v*1.7-u*3.9)*scale
+
+
+def terminal(parent, code, feature, shape, pivot, apron, compact=False):
     """Preserve the survey silhouette. Sculpt an illustrative envelope over its clipped plan."""
     identity = feature['id']
     group = parent if shape.area < 2000 else collection(parent,'Terminal_'+identity)
@@ -373,21 +527,52 @@ def terminal(parent, code, feature, shape, pivot, apron):
     star = code=='PKX' and identity=='r12731810'
     large = shape.area > 8000
     h = feature.get('heightM') or (28 if star else 18 if large else 9)
+    style = sum((k+1)*ord(c) for k,c in enumerate(code+identity))%5
     color = 'sand' if star else 'silver'
+    if compact and not star:
+        color = 'gold' if code=='PEK' and identity.startswith('r8476282') else ('silver','roof','silver','seam','roof')[style]
     center = xy(shape.centroid.coords[0])
-    u,v = hall_axes(code)
+    u,v = layout_axes(code,shape) if compact else hall_axes(code)
+    # Shaped profiles are interpretations in the local footprint axes. Heights are schematic.
+    capital = compact and code=='PEK' and identity in ('r8476282-2','r8476282-3')
+    coastal = compact and code=='FOC' and large
+    arch = compact and code=='LHR' and identity=='r334919'
+    trim = 'copper' if capital else 'jade' if coastal else 'clerestory' if arch else None
+    ridge_pitch = 55+10*style
+    rise = min(h*.11,2.6)
     def height(p):
         q = xy(p)-center
         r = q.length
         if star:
             return h-4+17*exp(-(r/235)**2)+1.2*cos(r/53)
+        if capital:
+            along = q.dot(u)*(1 if identity.endswith('-3') else -1)
+            across = q.dot(v)
+            return h+18*exp(-((along-115)/212)**2-(across/196)**2)+2.35*cos(across/45)
+        if coastal:
+            return h+9*exp(-(r/169)**2)+3.4*cos(q.dot(u)/24+q.dot(v)/62)
+        if arch:
+            return h+13.8*max(0,1-(q.dot(v)/101)**2)+.58*cos(q.dot(u)/10)
+        if compact:
+            phase = q.dot(u)*(2*pi/ridge_pitch)
+            if style==0:
+                return h+rise*.65*cos(phase)+rise*1.7*exp(-(r/132)**2)
+            if style==1:
+                return h+rise*(abs(cos(phase/2))-.33)
+            if style==2:
+                return h+rise*cos(phase)*cos(q.dot(v)*pi/146)
+            if style==3:
+                return h+rise*(cos(r/67)+.38*sin(phase))
+            return h+rise*(.7*cos(phase)+1.85*exp(-(r/124)**2))
         return h - 1 + (1.65 if large else .55)*cos(q.dot(u)*(2*pi/86)) + 2*exp(-(r/148)**2)
     floor.area(shape,.10,'tile')
     usable = shape.buffer(-5)
     geo.prepare(usable)
     # Constrained triangles provide exact boundary seams on curved and concave concourses.
     minx,miny,maxx,maxy = shape.bounds
-    step = 13 if large else 8
+    step = (max(11,min(25,int(sqrt(shape.area/430)))) if compact else 13) if large else 8
+    if max(maxx-minx,maxy-miny)>9000:
+        raise ValueError('Implausible footprint span: '+identity)
     cells = [geo.box(x,y,x+step,y+step) for x in range(math.floor(minx),math.ceil(maxx),step)
              for y in range(math.floor(miny),math.ceil(maxy),step)]
     for piece in geo.intersection(cells,shape):
@@ -408,7 +593,7 @@ def terminal(parent, code, feature, shape, pivot, apron):
             if length < .05:
                 continue
             normal_out = -normal((b-a).normalized())
-            num = max(1,round(length/6))
+            num = max(1,round(length/(8.5 if compact else 6)))
             for i in range(num):
                 p,q = a.lerp(b,i/num),a.lerp(b,(i+1)/num)
                 z1,z2 = height(p),height(q)
@@ -416,9 +601,18 @@ def terminal(parent, code, feature, shape, pivot, apron):
                                     (.53,.91,'clerestory' if i%3==0 else 'glass'),(.91,1,'shadow')):
                     walls.face(paint,at(p,-.64 if lo==0 else z1*lo),at(q,-.64 if lo==0 else z2*lo),
                                at(q,z2*hi),at(p,z1*hi))
-                if length>1.3:
-                    walls.beam(at(p,0),at(p,z1*.93),.52 if i%3==0 else .26,.42,'silver')
-                roof.beam(at(p,z1-.3),at(q,z2-.3),2.65,.9,'gold' if star else 'roof')
+                if compact:
+                    if length>1.1:
+                        point = p+normal_out*.12
+                        end = point+(q-p).normalized()*(.48 if i%3==0 else .23)
+                        walls.face('silver',at(point,0),at(end,0),at(end,z1*.94),at(point,z1*.94))
+                    outer = normal_out*min(.92,.05*min(maxx-minx,maxy-miny))
+                    roof.face('gold' if star else 'roof',at(p,z1),at(p+outer,z1),at(q+outer,z2),at(q,z2))
+                    roof.face('metal',at(p+outer,z1-.6),at(q+outer,z2-.6),at(q+outer,z2),at(p+outer,z1))
+                else:
+                    if length>1.3:
+                        walls.beam(at(p,0),at(p,z1*.93),.52 if i%3==0 else .26,.42,'silver')
+                    roof.beam(at(p,z1-.3),at(q,z2-.3),2.65,.9,'gold' if star else 'roof')
             # Only offer illustrative bridges facing an existing paved apron.
             if large and length >= 25:
                 for j in range(max(1,int(length/67))):
@@ -455,6 +649,11 @@ def terminal(parent, code, feature, shape, pivot, apron):
             n = normal((q-p).normalized())
             for j in range(count):
                 r,s = p.lerp(q,j/count),p.lerp(q,(j+1)/count)
+                if compact:
+                    half = n*width/2
+                    roof.face(paint,at(r-half,height(r)+.48),at(s-half,height(s)+.48),
+                              at(s+half,height(s)+.48),at(r+half,height(r)+.48))
+                    continue
                 roof.beam(at(r,height(r)+.45),at(s,height(s)+.45),width,.32,paint)
                 if width>2:
                     roof.beam(at(r-n*width/2,height(r)+.66),at(r+n*width/2,height(r)+.66),.33,.30,'roof')
@@ -471,64 +670,100 @@ def terminal(parent, code, feature, shape, pivot, apron):
                 a,b = i*pi/40,(i+1)*pi/40
                 p,q = center+V((cos(a),sin(a),0))*radius,center+V((cos(b),sin(b),0))*radius
                 roof.beam(at(p,height(p)+.56),at(q,height(q)+.56),5.2,.56,'skylight')
+    elif capital:
+        # Staggered diamond skylights follow the varying span of the concourse.
+        for i in range(-36,36):
+            a=center+u*(i*21)
+            rooflight(a-v*460,a+v*460,.95,'sand')
+            for j in range(-16,16):
+                p=a+v*(j*26+(i%2)*13)
+                points=[p-v*10,p+u*4,p+v*10,p-u*4]
+                if not all(geo.contains_xy(usable,t.x,t.y) for t in points):
+                    continue
+                for k in range(4):
+                    x,y=points[k-1],points[k]
+                    roof.face('skylight' if k<2 else 'sand',at(x,height(x)+.54),
+                              at(y,height(y)+.54),at(p,height(p)+2.78))
+    elif coastal or arch:
+        for i in range(-64,65):
+            p=center+u*(i*(12.6 if coastal else 17))
+            rooflight(p-v*350,p+v*350,2.05 if coastal else 1.7,'skylight' if coastal else 'silver')
+            for sign in (-1,1):
+                q=p+u*(1.88*sign)
+                rooflight(q-v*350,q+v*350,.77,'roof')
+        if arch:
+            for j in range(-2,3):
+                p=center+v*(j*32)
+                rooflight(p-u*420,p+u*420,4.6,'clerestory')
     else:
-        for i in range(-85,86):
-            p = center+u*(i*9)
-            rooflight(p-v*900,p+v*900,3.7 if i%5==0 else .58,'skylight' if i%5==0 else 'roof')
+        spacing = (10+style) if compact else 9
+        radius = hypot(maxx-minx,maxy-miny) if compact else 900
+        count = math.ceil(radius/spacing) if compact else 85
+        for i in range(-count,count+1):
+            p = center+u*(i*spacing)
+            glass = i%(3+style%3 if compact else 5)==0
+            rooflight(p-v*radius,p+v*radius,3.7 if glass else .58,'skylight' if glass else 'roof')
     # Public-space study. No assertion is made about actual internal circulation.
-    for i in column_grid(shape):
-        for j in column_grid(shape):
-            p = center + u*(i*24)+v*(j*24)
-            if not geo.contains_xy(usable,p.x,p.y):
-                continue
-            top = height(p)-1
-            frame.cone(p,.1,top*.62,1.05,.72,'silver',10)
-            for offset in (u,-u,v,-v):
-                q = p+offset*4.5
-                frame.beam(at(p,top*.61),at(q,height(q)-1),.7,.7,'roof')
-            for axis in (u,v):
-                end = p+axis*24
-                if geo.contains_xy(usable,end.x,end.y):
-                    floor.strip(p,end,.16,.125,'metal')
-                    frame.beam(at(p+axis*4.5,top-.4),at(end-axis*4.5,height(end)-1.4),.60,.44,'silver')
-            if (i+j)%3:
-                continue
-            q = p+u*8
-            if not geo.contains_xy(usable,q.x,q.y):
-                continue
-            fittings.beam(at(q-v*3,.65),at(q+v*3,.65),1.6,1.1,'wood')
-            fittings.beam(at(q-v*3,1.3),at(q+v*3,1.3),1.9,.20,'roof')
-            for k in (-2,0,2):
-                pt = q+v*k-u*.4
-                fittings.beam(at(pt-v*.30,1.64),at(pt+v*.30,1.64),.14,.45,'dark')
-                fittings.beam(at(pt,1.32),at(pt,1.58),.10,.11,'shadow')
-            fittings.beam(at(q,1.4),at(q,3.2),.18,.18,'metal')
-            fittings.beam(at(q-v*1.2,3.1),at(q+v*1.2,3.1),.36,1.2,'dark')
-            for row in (-3,0,3):
-                r = p-u*7+v*row
-                if geo.contains_xy(usable,r.x,r.y):
-                    fittings.beam(at(r-u*2,.42),at(r+u*2,.42),.22,.14,'metal')
-                    for side in (-1,1):
-                        pt = r + u*(1.38*side)
-                        fittings.beam(at(pt,.10),at(pt,.48),.33,.24,'shadow')
-                    for k in range(6):
-                        pt = r+u*((k-2.5)*.68)
-                        fittings.beam(at(pt-u*.31,.56),at(pt+u*.31,.56),.65,.17,'chair')
-                        fittings.beam(at(pt-u*.31+v*.31,.93),at(pt+u*.31+v*.31,.93),.15,.62,'glass')
+    bay = None
+    if compact:
+        bay = compact_hall(shape,u,v,height,frame,floor,fittings,style,trim)
+    else:
+        for i in column_grid(shape):
+            for j in column_grid(shape):
+                p = center + u*(i*24)+v*(j*24)
+                if not geo.contains_xy(usable,p.x,p.y):
+                    continue
+                top = height(p)-1
+                frame.cone(p,.1,top*.62,1.05,.72,'silver',10)
+                for offset in (u,-u,v,-v):
+                    q = p+offset*4.5
+                    frame.beam(at(p,top*.61),at(q,height(q)-1),.7,.7,'roof')
+                for axis in (u,v):
+                    end = p+axis*24
+                    if geo.contains_xy(usable,end.x,end.y):
+                        floor.strip(p,end,.16,.125,'metal')
+                        frame.beam(at(p+axis*4.5,top-.4),at(end-axis*4.5,height(end)-1.4),.60,.44,'silver')
+                if (i+j)%3:
+                    continue
+                q = p+u*8
+                if not geo.contains_xy(usable,q.x,q.y):
+                    continue
+                fittings.beam(at(q-v*3,.65),at(q+v*3,.65),1.6,1.1,'wood')
+                fittings.beam(at(q-v*3,1.3),at(q+v*3,1.3),1.9,.20,'roof')
+                for k in (-2,0,2):
+                    pt = q+v*k-u*.4
+                    fittings.beam(at(pt-v*.30,1.64),at(pt+v*.30,1.64),.14,.45,'dark')
+                    fittings.beam(at(pt,1.32),at(pt,1.58),.10,.11,'shadow')
+                fittings.beam(at(q,1.4),at(q,3.2),.18,.18,'metal')
+                fittings.beam(at(q-v*1.2,3.1),at(q+v*1.2,3.1),.36,1.2,'dark')
+                for row in (-3,0,3):
+                    r = p-u*7+v*row
+                    if geo.contains_xy(usable,r.x,r.y):
+                        fittings.beam(at(r-u*2,.42),at(r+u*2,.42),.22,.14,'metal')
+                        for side in (-1,1):
+                            pt = r + u*(1.38*side)
+                            fittings.beam(at(pt,.10),at(pt,.48),.33,.24,'shadow')
+                        for k in range(6):
+                            pt = r+u*((k-2.5)*.68)
+                            fittings.beam(at(pt-u*.31,.56),at(pt+u*.31,.56),.65,.17,'chair')
+                            fittings.beam(at(pt-u*.31+v*.31,.93),at(pt+u*.31+v*.31,.93),.15,.62,'glass')
     shells = []
     for part,key in ((walls,'Facade'),(roof,'Roof'),(frame,'Trusses'),(floor,'Floor'),(fittings,'Furnishings'),(bridges,'Boarding')):
         obj = part.make(group,'Terminal_'+identity+'_'+key,pivot,feature_id=identity,
                         design='Illustrative architectural study',source_name=feature.get('name',''))
         if obj and key in ('Facade','Roof'):
             shells.append(obj)
-    return shells if large else []
+    if shells and bay is not None:
+        local = bay-pivot
+        shells[0]['bay_xz'] = [round(local.x,3),round(-local.y,3)]
+    return shells if compact or large else []
 
 
 def read(label):
     return json.loads((DATA/(label+'.json')).read_text())
 
 
-def assemble(code, catalog):
+def assemble(code, catalog, compact=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
     MATERIALS.clear()
@@ -570,7 +805,14 @@ def assemble(code, catalog):
         retained.append(p)
         x0,y0,x1,y1 = p.bounds
         pivot = V(((x0+x1)/2,(y0+y1)/2,0))
-        shell = terminal(buildings,code,f,p,pivot,apron)
+        # Keep the original seven large reference halls at the full modelling resolution.
+        full = compact and code in ('SHA','SIN','PKX') and p.area>8000
+        shell = terminal(buildings,code,f,p,pivot,apron,compact=compact and not full)
+        if full and shell:
+            target = furnished_target(p,code)
+            if target is not None:
+                local = target-pivot
+                shell[0]['bay_xz'] = [round(local.x,3),round(-local.y,3)]
         if shell:
             shell_map[f['id']] = shell
     # Public general-purpose footprint masks sometimes misclassify pavement.

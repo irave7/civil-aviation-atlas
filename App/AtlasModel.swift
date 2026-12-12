@@ -21,6 +21,19 @@ struct AtlasInteriorView {
     let elevation: Float
     let distance: Float
     var lining: Entity? = nil
+    var footprint: [SIMD2<Float>] = []
+    var ceiling: Float = 0
+
+    func encloses(_ camera: SIMD3<Float>) -> Bool {
+        guard camera.y < ceiling, var a = footprint.last else { return false }
+        var inside = false
+        for b in footprint {
+            if (a.y > camera.z) != (b.y > camera.z),
+               camera.x < (b.x - a.x) * (camera.z - a.y) / (b.y - a.y) + a.x { inside.toggle() }
+            a = b
+        }
+        return inside
+    }
 }
 
 struct AtlasPart: Identifiable {

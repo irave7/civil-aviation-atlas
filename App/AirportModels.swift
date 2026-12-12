@@ -7,8 +7,8 @@ import simd
 enum AirportModels {
     private static let metersPerUnit = AirportSiteCatalog.metersPerUnit
 
-    static func make(for airport: Airport) -> AtlasModel {
-        if airport.iata.uppercased() == "HKG" || airport.icao.uppercased() == "VHHH" {
+    static func make(for airport: Airport, useSiteLayout: Bool = false) -> AtlasModel {
+        if !useSiteLayout, airport.id == "HKG" {
             return hongKong()
         }
         let plan = AirportSiteCatalog.plan(for: airport)
@@ -467,14 +467,16 @@ enum AirportModels {
                 explodeOffset: [outward.x, lift, outward.y]
             )
         }
-        let siteParts = AirportSiteMeshes.makeParts(plan: plan, on: root, airport: airport.iata.uppercased())
+        let siteParts = AirportSiteMeshes.makeParts(plan: plan, on: root, airport: airport.id)
         let supplemental = AirportSiteCatalog.usesSupplementalRunways(for: airport)
         let runwayNote = plan.runways.isEmpty ? "" : supplemental
             ? "跑道依据 OpenStreetMap 绘制，部分尺寸为地图几何估算。"
             : "跑道依据公开机场资料绘制，缺失的位置、方位或宽度以示意呈现。"
-        let siteNote = siteParts.isEmpty
+        let siteNote = AirportSiteCatalog.terminalNote(airport.id).map {
+            $0 + "。建筑位置、立面与内部陈设仅供观察，不代表实际布局。"
+        } ?? (siteParts.isEmpty
             ? "本模型展示可查的跑道资料。"
-            : "设施依据公开地图重建。缺失的高度和铺装细节为示意。"
+            : "设施依据公开地图重建。高度、立面与内部空间为示意。")
         let attribution = [
             plan.hasOpenStreetMapData || supplemental ? AirportSiteCatalog.source.title : nil,
             plan.hasOvertureData ? AirportSiteCatalog.overtureSource.title : nil

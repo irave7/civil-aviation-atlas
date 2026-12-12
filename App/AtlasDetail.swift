@@ -44,6 +44,7 @@ struct AirportDetail: View {
     let setImmersive: (Bool) -> Void
     @State private var selected: AirportPanel = DistributionPolicy.airportSiteModelsAvailable ? .model : .overview
     #if !MAINLAND_DISTRIBUTION
+    @State private var useSiteLayout = false
     @State private var model: AtlasModel?
     #endif
     @State private var highlightedRoute: FlightRoute?
@@ -81,13 +82,14 @@ struct AirportDetail: View {
                         model: model, title: airport.displayName, subtitle: "\(airport.displayCode)  /  \(airport.icao)",
                         startsWithPartsVisible: false
                     )
+                    .id(useSiteLayout)
                 } else {
                     ProgressView("载入机场模型")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .task {
                             await Task.yield()
                             guard !Task.isCancelled else { return }
-                            model = AirportModels.make(for: airport)
+                            model = AirportModels.make(for: airport, useSiteLayout: useSiteLayout)
                         }
                 }
                 #endif
@@ -110,6 +112,15 @@ struct AirportDetail: View {
     private var airportHeader: some View {
         VStack(spacing: 0) {
             AtlasPanelBar { compact in
+                #if !MAINLAND_DISTRIBUTION
+                if selected == .model, airport.id == "HKG", AirportSiteCatalog.terminalKind(airport.id) != nil {
+                    PanelButton(title: useSiteLayout ? "香港 T1" : "Blender", symbol: "building.2.crop.circle",
+                                selected: false, id: "hkg-model-toggle", compact: compact) {
+                        useSiteLayout.toggle()
+                        model = nil
+                    }
+                }
+                #endif
                 ForEach(availablePanels) { panel in
                     PanelButton(title: panel.rawValue, symbol: panel.symbol, selected: selected == panel, id: panel.controlID, compact: compact) {
                         selectPanel(panel)

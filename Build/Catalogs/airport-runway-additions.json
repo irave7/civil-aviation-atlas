@@ -1,0 +1,4206 @@
+{
+  "updatedAt": "2026-12-12",
+  "source": {
+    "attribution": "© OpenStreetMap contributors",
+    "attributionURL": "https://www.openstreetmap.org/copyright",
+    "license": "ODbL-1.0",
+    "licenseURL": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "snapshots": [
+      "2026-12-12T11:13:36Z",
+      "2026-12-12T11:19:51Z",
+      "2026-12-12T11:24:51Z",
+      "2026-12-12T11:26:51Z",
+      "2026-12-12T11:27:51Z"
+    ],
+    "processing": "新增、纠偏及按原记录补充的跑道。按原目录方位、编号、长度和机场位置匹配公开跑道。新增位置及真方位由 OpenStreetMap 道面纵轴端点推算，原有完整记录保留。长度及宽度取自原目录、跑道标注或公开批复，PNQ 长度按中心线估算。仅供模型展示。",
+    "references": {
+      "BZJ": "https://www.caac.gov.cn/PHONE/GLJ_PHONE/HDGLJ/HD_XWZX/202507/t20250731_228151.html",
+      "ZWLT": "https://xjdrc.xinjiang.gov.cn/xjfgw/c108394/202203/5a7f215153074715b3a2a5f910d797cf.shtml",
+      "HSF": "https://www.ndrc.gov.cn/xxgk/zcfb/pifu/201701/t20170112_1316249.html",
+      "JRJ": "https://jjs.mof.gov.cn/tongzhigonggao/202407/P020240716617505924588.pdf#page=32",
+      "DHH": "https://www.caac.gov.cn/PHONE/GLJ_PHONE/XJGLJ/XJ_DQXW/202207/t20220726_214737.html",
+      "LZG": "https://www.ndrc.gov.cn/fggz/zcssfz/zdgc/201908/t20190813_1146181.html"
+    }
+  },
+  "airports": {
+    "BZJ": [
+      {
+        "id": "09/27",
+        "lengthM": 2600,
+        "widthM": 45,
+        "heading": 80.02,
+        "lat": 33.5603369,
+        "lon": 115.9095282,
+        "osmWayID": 1019456469,
+        "surface": "混凝土"
+      }
+    ],
+    "HSF": [
+      {
+        "id": "13/31",
+        "lengthM": 2500,
+        "widthM": 45,
+        "heading": 121.95,
+        "lat": 44.454024,
+        "lon": 130.8436319,
+        "osmWayID": 984792743,
+        "surface": "混凝土"
+      }
+    ],
+    "ZWLT": [
+      {
+        "id": "04/22",
+        "lengthM": 2600,
+        "widthM": 45,
+        "heading": 44.84,
+        "lat": 41.5853126,
+        "lon": 84.2791779,
+        "osmWayID": 1577467447
+      }
+    ],
+    "SZH": [
+      {
+        "id": "06/24",
+        "lengthM": 2600,
+        "widthM": 45,
+        "heading": 62.57,
+        "lat": 39.2729264,
+        "lon": 112.6919607,
+        "osmWayID": 1230555942,
+        "surface": "混凝土"
+      }
+    ],
+    "DEJ": [
+      {
+        "id": "01/19",
+        "lengthM": 2800,
+        "widthM": 45,
+        "heading": 4.12,
+        "lat": 28.1350583,
+        "lon": 108.1651019,
+        "osmWayID": 1490843806,
+        "surface": "混凝土"
+      }
+    ],
+    "DHH": [
+      {
+        "id": "13/31",
+        "lengthM": 3000,
+        "widthM": 45,
+        "heading": 130.13,
+        "lat": 43.7560346,
+        "lon": 93.1380072,
+        "osmWayID": 1344547238,
+        "surface": "混凝土"
+      }
+    ],
+    "JRJ": [
+      {
+        "id": "07/25",
+        "lengthM": 2600,
+        "widthM": 45,
+        "heading": 62.91,
+        "lat": 25.9607906,
+        "lon": 116.0779026,
+        "osmWayID": 1298887179,
+        "surface": "混凝土"
+      }
+    ],
+    "LIJ": [
+      {
+        "id": "06/24",
+        "lengthM": 2800,
+        "widthM": 45,
+        "heading": 54.75,
+        "lat": 28.3709559,
+        "lon": 119.8353508,
+        "osmWayID": 1344544922,
+        "surface": "混凝土"
+      }
+    ],
+    "XNT": [
+      {
+        "id": "17/35",
+        "lengthM": 2600,
+        "widthM": 60,
+        "heading": 162.39,
+        "lat": 36.8830179,
+        "lon": 114.4293223,
+        "osmWayID": 245974116,
+        "surface": "混凝土"
+      }
+    ],
+    "LTH": [
+      {
+        "id": "05R/23L",
+        "lengthM": 4000,
+        "widthM": 45,
+        "heading": 53.55,
+        "lat": 10.7844977,
+        "lon": 107.040883,
+        "osmWayID": 1238101066,
+        "surface": "沥青"
+      }
+    ],
+    "LPQ": [
+      {
+        "id": "05/23",
+        "lengthM": 2900,
+        "widthM": 45,
+        "heading": 49.02,
+        "lat": 19.9050998,
+        "lon": 102.1678006,
+        "osmWayID": 321450238,
+        "surface": "混凝土"
+      }
+    ],
+    "WSI": [
+      {
+        "id": "05/23",
+        "lengthM": 3700,
+        "widthM": 45,
+        "heading": 59.61,
+        "lat": -33.8834439,
+        "lon": 150.7129919,
+        "osmWayID": 968004296,
+        "surface": "沥青"
+      }
+    ],
+    "PNQ": [
+      {
+        "id": "10/28",
+        "lengthM": 2869,
+        "widthM": 45,
+        "heading": 93.72,
+        "lat": 18.5823409,
+        "lon": 73.9184647,
+        "osmWayID": 23017693,
+        "surface": "沥青",
+        "lengthSource": "OSM 中心线端点推算，仅供模型示意"
+      }
+    ],
+    "AAT": [
+      {
+        "id": "12/30",
+        "lengthM": 2800,
+        "surface": "混凝土",
+        "lat": 47.7490964,
+        "lon": 88.0878576,
+        "heading": 118.7,
+        "osmWayID": 120951188,
+        "widthM": 45
+      }
+    ],
+    "ACF": [
+      {
+        "id": "05/23",
+        "lengthM": 2800,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 40.4349041,
+        "lon": 81.262398,
+        "heading": 57.01,
+        "osmWayID": 1060129506
+      }
+    ],
+    "ACX": [
+      {
+        "id": "16/34",
+        "lengthM": 2800,
+        "lat": 25.084102,
+        "lon": 104.9606472,
+        "heading": 157.61,
+        "osmWayID": 423012684,
+        "widthM": 45
+      }
+    ],
+    "AEB": [
+      {
+        "id": "12/30",
+        "lengthM": 2500,
+        "widthM": 44,
+        "surface": "混凝土",
+        "lat": 23.7200452,
+        "lon": 106.9602866,
+        "heading": 124.33,
+        "osmWayID": 42365700
+      }
+    ],
+    "AKA": [
+      {
+        "id": "11/29",
+        "lengthM": 2600,
+        "widthM": 30,
+        "surface": "混凝土",
+        "lat": 32.7570447,
+        "lon": 108.8734999,
+        "heading": 96.01,
+        "osmWayID": 890935945
+      }
+    ],
+    "AKU": [
+      {
+        "id": "09/27",
+        "lengthM": 2400,
+        "surface": "沥青",
+        "lat": 41.2629448,
+        "lon": 80.2895257,
+        "heading": 94.8,
+        "osmWayID": 183773261,
+        "widthM": 45
+      }
+    ],
+    "AOG": [
+      {
+        "id": "02/20",
+        "lengthM": 2600,
+        "lat": 41.1060831,
+        "lon": 122.8537719,
+        "heading": 14.11,
+        "osmWayID": 30900437,
+        "widthM": 50
+      }
+    ],
+    "APJ": [
+      {
+        "id": "15/33",
+        "lengthM": 4572.0,
+        "widthM": 45.7,
+        "surface": "concrete",
+        "heading": 148.92,
+        "lat": 30.3982192,
+        "lon": 81.1329693,
+        "osmWayID": 1180409383
+      }
+    ],
+    "AQG": [
+      {
+        "id": "06/24",
+        "lengthM": 2800,
+        "surface": "混凝土",
+        "lat": 30.5823814,
+        "lon": 117.0503621,
+        "heading": 61.13,
+        "osmWayID": 86334338
+      }
+    ],
+    "AVA": [
+      {
+        "id": "08/26",
+        "lengthM": 2800,
+        "lat": 26.2605995,
+        "lon": 105.8733035,
+        "heading": 74.56,
+        "osmWayID": 143090457
+      }
+    ],
+    "AXF": [
+      {
+        "id": "14/32",
+        "lengthM": 2400,
+        "surface": "混凝土",
+        "lat": 38.7483696,
+        "lon": 105.5841228,
+        "heading": 140.13,
+        "osmWayID": 317216053,
+        "widthM": 45
+      }
+    ],
+    "BAR": [
+      {
+        "id": "15/33",
+        "lengthM": 3200,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 19.1411845,
+        "lon": 110.4528684,
+        "heading": 150.37,
+        "osmWayID": 445301005
+      }
+    ],
+    "BAV": [
+      {
+        "id": "13/31",
+        "lengthM": 2800,
+        "widthM": 61,
+        "surface": "沥青",
+        "heading": 128.76,
+        "lat": 40.5593753,
+        "lon": 109.9984167,
+        "osmWayID": 25142107
+      }
+    ],
+    "BFJ": [
+      {
+        "id": "08/26",
+        "lengthM": 2600,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 27.266964,
+        "lon": 105.4715681,
+        "heading": 82.04,
+        "osmWayID": 375326769
+      }
+    ],
+    "BFY": [
+      {
+        "id": "07/25",
+        "lengthM": 2600,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 33.166324,
+        "lon": 117.0583874,
+        "heading": 61.42,
+        "osmWayID": 1012656356
+      }
+    ],
+    "BHY": [
+      {
+        "id": "01/19",
+        "lengthM": 3200,
+        "widthM": 45,
+        "surface": "混凝土",
+        "heading": 11.18,
+        "lat": 21.5395448,
+        "lon": 109.2937791,
+        "osmWayID": 77090880
+      }
+    ],
+    "BPE": [
+      {
+        "id": "08/26",
+        "lengthM": 2600,
+        "surface": "混凝土",
+        "lat": 39.666391,
+        "lon": 119.0614772,
+        "heading": 73.42,
+        "osmWayID": 356321034
+      }
+    ],
+    "BPL": [
+      {
+        "id": "10/28",
+        "lengthM": 2600,
+        "lat": 44.8954667,
+        "lon": 82.3000955,
+        "heading": 100.46,
+        "osmWayID": 183939282,
+        "widthM": 45
+      }
+    ],
+    "BPX": [
+      {
+        "id": "14/32",
+        "lengthM": 4500,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 30.5555834,
+        "lon": 97.1086299,
+        "heading": 140.6,
+        "osmWayID": 557040928
+      }
+    ],
+    "BSD": [
+      {
+        "id": "01/19",
+        "lengthM": 2400,
+        "lat": 25.0522679,
+        "lon": 99.1676437,
+        "heading": 12.29,
+        "osmWayID": 24223570
+      }
+    ],
+    "BZX": [
+      {
+        "id": "07/25",
+        "lengthM": 2600,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 31.7378761,
+        "lon": 106.6430425,
+        "heading": 69.81,
+        "osmWayID": 532362214
+      }
+    ],
+    "CAN": [
+      {
+        "id": "01L/19R",
+        "lengthM": 3400,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 23.3955859,
+        "lon": 113.2793104,
+        "heading": 13.92,
+        "osmWayID": 1205687420
+      },
+      {
+        "id": "01R/19L",
+        "lengthM": 3600,
+        "widthM": 45,
+        "surface": "混凝土",
+        "heading": 14.0,
+        "lat": 23.392607,
+        "lon": 113.287976
+      },
+      {
+        "id": "02L/20R",
+        "lengthM": 3800,
+        "widthM": 60,
+        "surface": "沥青",
+        "heading": 14.0,
+        "lat": 23.3923,
+        "lon": 113.309502
+      },
+      {
+        "id": "02R/20L",
+        "lengthM": 3800,
+        "widthM": 60,
+        "surface": "混凝土",
+        "heading": 14.0,
+        "lat": 23.386149,
+        "lon": 113.3125
+      },
+      {
+        "id": "03/21",
+        "lengthM": 3600,
+        "widthM": 45,
+        "surface": "混凝土",
+        "heading": 14.0,
+        "lat": 23.370547,
+        "lon": 113.323406
+      }
+    ],
+    "CDE": [
+      {
+        "id": "12/30",
+        "lengthM": 2800,
+        "widthM": 45,
+        "lat": 41.1213808,
+        "lon": 118.0762919,
+        "heading": 110.26,
+        "osmWayID": 439561389
+      }
+    ],
+    "CGD": [
+      {
+        "id": "02/20",
+        "lengthM": 2550,
+        "lat": 28.9189379,
+        "lon": 111.63966,
+        "heading": 13.02,
+        "osmWayID": 88314914,
+        "widthM": 45
+      }
+    ],
+    "CHG": [
+      {
+        "id": "18/36",
+        "lengthM": 2000,
+        "lat": 41.5381871,
+        "lon": 120.4343925,
+        "heading": 167.98,
+        "osmWayID": 228696364,
+        "widthM": 45
+      }
+    ],
+    "CIF": [
+      {
+        "id": "03/21",
+        "lengthM": 1760,
+        "lat": 42.1597077,
+        "lon": 118.8408793,
+        "heading": 22.44,
+        "osmWayID": 53764183
+      }
+    ],
+    "CIH": [
+      {
+        "id": "01/19",
+        "lengthM": 2600,
+        "surface": "混凝土",
+        "lat": 36.2476636,
+        "lon": 113.1259922,
+        "heading": 7.58,
+        "osmWayID": 1454535222,
+        "widthM": 45
+      }
+    ],
+    "CKG": [
+      {
+        "id": "02L/20R",
+        "lengthM": 3200,
+        "widthM": 45,
+        "surface": "混凝土",
+        "heading": 17.0,
+        "lat": 29.719006,
+        "lon": 106.641533
+      },
+      {
+        "id": "02R/20L",
+        "lengthM": 3600,
+        "widthM": 45,
+        "surface": "混凝土",
+        "heading": 19.0,
+        "lat": 29.720287,
+        "lon": 106.646057
+      },
+      {
+        "id": "03L/21R",
+        "lengthM": 3800,
+        "widthM": 60,
+        "surface": "混凝土",
+        "lat": 29.7306992,
+        "lon": 106.6671357,
+        "heading": 16.7,
+        "osmWayID": 439111643
+      },
+      {
+        "id": "03R/21L",
+        "lengthM": 3400,
+        "widthM": 45,
+        "surface": "混凝土",
+        "heading": 17.0,
+        "lat": 29.735667,
+        "lon": 106.673016
+      }
+    ],
+    "CNI": [
+      {
+        "id": "17/35",
+        "lengthM": 800,
+        "widthM": 24,
+        "surface": "多孔沥青",
+        "lat": 39.2664732,
+        "lon": 122.6669643,
+        "heading": 160.57,
+        "osmWayID": 153318178
+      }
+    ],
+    "CQW": [
+      {
+        "id": "01/19",
+        "lengthM": 2800,
+        "surface": "沥青",
+        "lat": 29.4649892,
+        "lon": 107.6932991,
+        "heading": 8.12,
+        "osmWayID": 997094458,
+        "widthM": 45
+      }
+    ],
+    "CWJ": [
+      {
+        "id": "05/23",
+        "lengthM": 2600,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 23.275627,
+        "lon": 99.3726769,
+        "heading": 49.54,
+        "osmWayID": 733941103
+      }
+    ],
+    "CZX": [
+      {
+        "id": "11/29",
+        "lengthM": 3400,
+        "surface": "混凝土",
+        "lat": 31.9205051,
+        "lon": 119.775232,
+        "heading": 110.18,
+        "osmWayID": 43320888
+      }
+    ],
+    "DBC": [
+      {
+        "id": "07/25",
+        "lengthM": 2500,
+        "widthM": 45,
+        "lat": 45.5053302,
+        "lon": 123.0197764,
+        "heading": 56.83,
+        "osmWayID": 522335997
+      }
+    ],
+    "DCY": [
+      {
+        "id": "16/34",
+        "lengthM": 4200,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 29.3167955,
+        "lon": 100.0603563,
+        "heading": 163.52,
+        "osmWayID": 440296086
+      }
+    ],
+    "DDG": [
+      {
+        "id": "01/19",
+        "lengthM": 2600,
+        "surface": "混凝土",
+        "lat": 40.0265525,
+        "lon": 124.2869923,
+        "heading": 1.04,
+        "osmWayID": 237957212,
+        "widthM": 45
+      }
+    ],
+    "DDR": [
+      {
+        "id": "09/27",
+        "lengthM": 4500,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 28.6048661,
+        "lon": 86.7976158,
+        "heading": 90.45,
+        "osmWayID": 1131704557
+      }
+    ],
+    "DIG": [
+      {
+        "id": "16/34",
+        "lengthM": 3550,
+        "surface": "沥青",
+        "lat": 27.7922805,
+        "lon": 99.677936,
+        "heading": 159.99,
+        "osmWayID": 24223670
+      }
+    ],
+    "DLU": [
+      {
+        "id": "17/35",
+        "lengthM": 2500,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 25.6500131,
+        "lon": 100.318765,
+        "heading": 168.55,
+        "osmWayID": 24223571
+      }
+    ],
+    "DNH": [
+      {
+        "id": "08/26",
+        "lengthM": 3400,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 40.1619733,
+        "lon": 94.8125222,
+        "heading": 84.08,
+        "osmWayID": 41682835
+      }
+    ],
+    "DOY": [
+      {
+        "id": "18/36",
+        "lengthM": 3600,
+        "surface": "混凝土",
+        "lat": 37.5025368,
+        "lon": 118.7896875,
+        "heading": 177.28,
+        "osmWayID": 107013441
+      }
+    ],
+    "DQA": [
+      {
+        "id": "17/35",
+        "lengthM": 2600,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 46.751064,
+        "lon": 125.1385963,
+        "heading": 157.98,
+        "osmWayID": 232911635
+      }
+    ],
+    "DTU": [
+      {
+        "id": "08/26",
+        "lengthM": 2500,
+        "lat": 48.4411891,
+        "lon": 126.1287896,
+        "heading": 70.47,
+        "osmWayID": 909914015,
+        "widthM": 45
+      }
+    ],
+    "DXJ": [
+      {
+        "id": "04/22",
+        "lengthM": 2600,
+        "surface": "混凝土",
+        "lat": 28.4951901,
+        "lon": 109.5196902,
+        "heading": 40.87,
+        "osmWayID": 941012740
+      }
+    ],
+    "DYG": [
+      {
+        "id": "08/26",
+        "lengthM": 2600,
+        "widthM": 45,
+        "lat": 29.1029674,
+        "lon": 110.4436824,
+        "heading": 75.66,
+        "osmWayID": 30891593
+      }
+    ],
+    "DZH": [
+      {
+        "id": "02/20",
+        "lengthM": 2600,
+        "lat": 31.0486357,
+        "lon": 107.4361636,
+        "heading": 19.84,
+        "osmWayID": 1059365720,
+        "widthM": 45
+      }
+    ],
+    "EHU": [
+      {
+        "id": "01L/19R",
+        "lengthM": 3600,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 30.3428455,
+        "lon": 115.0296225,
+        "heading": 9.94,
+        "osmWayID": 1312437836
+      },
+      {
+        "id": "01R/19L",
+        "lengthM": 3600,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 30.3380889,
+        "lon": 115.0487172,
+        "heading": 9.97,
+        "osmWayID": 1312437837
+      }
+    ],
+    "EJN": [
+      {
+        "id": "12/30",
+        "lengthM": 2000.1,
+        "surface": "CON",
+        "lat": 42.0155371,
+        "lon": 101.0005413,
+        "heading": 117.97,
+        "osmWayID": 336642885,
+        "widthM": 30
+      }
+    ],
+    "ENH": [
+      {
+        "id": "01/19",
+        "lengthM": 2600,
+        "surface": "混凝土",
+        "lat": 30.321395,
+        "lon": 109.4853884,
+        "heading": 8.94,
+        "osmWayID": 62104635,
+        "widthM": 45
+      }
+    ],
+    "ENY": [
+      {
+        "id": "17/35",
+        "lengthM": 3000,
+        "widthM": 61,
+        "lat": 36.4798479,
+        "lon": 109.4641175,
+        "heading": 164.83,
+        "osmWayID": 712012136
+      }
+    ],
+    "ERL": [
+      {
+        "id": "12/30",
+        "lengthM": 2800,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 43.4244858,
+        "lon": 112.0895336,
+        "heading": 110.29,
+        "osmWayID": 184045172
+      }
+    ],
+    "FUG": [
+      {
+        "id": "03/21",
+        "lengthM": 2400,
+        "surface": "混凝土",
+        "lat": 32.8803714,
+        "lon": 115.7335062,
+        "heading": 20.9,
+        "osmWayID": 94918604,
+        "widthM": 45
+      }
+    ],
+    "FUO": [
+      {
+        "id": "01/19",
+        "lengthM": 2800,
+        "widthM": 55,
+        "lat": 23.0834366,
+        "lon": 113.0711574,
+        "heading": 11.63,
+        "osmWayID": 637479727
+      }
+    ],
+    "FYJ": [
+      {
+        "id": "05/23",
+        "lengthM": 2500,
+        "widthM": 45,
+        "lat": 48.1973062,
+        "lon": 134.3632936,
+        "heading": 50.67,
+        "osmWayID": 197316912
+      }
+    ],
+    "FYN": [
+      {
+        "id": "12/30",
+        "lengthM": 2600,
+        "lat": 46.8041118,
+        "lon": 89.5121395,
+        "heading": 119.71,
+        "osmWayID": 797651974,
+        "widthM": 45
+      }
+    ],
+    "GMQ": [
+      {
+        "id": "12/30",
+        "lengthM": 3800,
+        "widthM": 46,
+        "surface": "沥青",
+        "lat": 34.4184669,
+        "lon": 100.3004538,
+        "heading": 120.84,
+        "osmWayID": 574217388
+      }
+    ],
+    "GOQ": [
+      {
+        "id": "09/27",
+        "lengthM": 4800,
+        "widthM": 49,
+        "surface": "混凝土",
+        "lat": 36.400018,
+        "lon": 94.7862423,
+        "heading": 89.32,
+        "osmWayID": 31165234
+      }
+    ],
+    "GXH": [
+      {
+        "id": "10/28",
+        "lengthM": 3200,
+        "lat": 34.819103,
+        "lon": 102.6216468,
+        "heading": 103.42,
+        "osmWayID": 238867675,
+        "widthM": 45
+      }
+    ],
+    "GYS": [
+      {
+        "id": "08/26",
+        "lengthM": 2500,
+        "lat": 32.3904261,
+        "lon": 105.6946116,
+        "heading": 79.25,
+        "osmWayID": 26328755
+      }
+    ],
+    "GYU": [
+      {
+        "id": "18/36",
+        "lengthM": 2800,
+        "widthM": 45,
+        "lat": 36.0791231,
+        "lon": 106.2167401,
+        "heading": 175.83,
+        "osmWayID": 208408165
+      }
+    ],
+    "GZG": [
+      {
+        "id": "12/30",
+        "lengthM": 4000,
+        "lat": 31.7560729,
+        "lon": 99.5570657,
+        "heading": 116.16,
+        "osmWayID": 688422724,
+        "widthM": 45
+      }
+    ],
+    "HAK": [
+      {
+        "id": "09/27",
+        "lengthM": 3600,
+        "widthM": 45,
+        "surface": "混凝土",
+        "heading": 90.0,
+        "lat": 19.934849,
+        "lon": 110.459
+      },
+      {
+        "id": "10/28",
+        "lengthM": 3600,
+        "widthM": 60,
+        "surface": "混凝土",
+        "lat": 19.9537873,
+        "lon": 110.4654934,
+        "heading": 89.77,
+        "osmWayID": 730825773
+      }
+    ],
+    "HBQ": [
+      {
+        "id": "10/28",
+        "lengthM": 3400,
+        "lat": 38.0083049,
+        "lon": 100.6448722,
+        "heading": 101.09,
+        "osmWayID": 1002204181,
+        "widthM": 45
+      }
+    ],
+    "HCJ": [
+      {
+        "id": "14/32",
+        "lengthM": 2200,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 24.8049315,
+        "lon": 107.710582,
+        "heading": 136.72,
+        "osmWayID": 508572930
+      }
+    ],
+    "HCZ": [
+      {
+        "id": "07/25",
+        "lengthM": 2600,
+        "lat": 25.7534948,
+        "lon": 112.8455156,
+        "heading": 69.42,
+        "osmWayID": 616265821,
+        "widthM": 45
+      }
+    ],
+    "HDG": [
+      {
+        "id": "05/23",
+        "lengthM": 2600,
+        "widthM": 45,
+        "lat": 36.5247042,
+        "lon": 114.423878,
+        "heading": 46.14,
+        "osmWayID": 772790528
+      }
+    ],
+    "HEK": [
+      {
+        "id": "17/35",
+        "lengthM": 2500,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 50.1720023,
+        "lon": 127.3090629,
+        "heading": 156.94,
+        "osmWayID": 117404546
+      }
+    ],
+    "HIA": [
+      {
+        "id": "04/22",
+        "lengthM": 2800,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 33.7926171,
+        "lon": 119.1265962,
+        "heading": 35.71,
+        "osmWayID": 183940278
+      }
+    ],
+    "HJJ": [
+      {
+        "id": "04/22",
+        "lengthM": 2200,
+        "lat": 27.4460581,
+        "lon": 109.7070096,
+        "heading": 36.62,
+        "osmWayID": 49404782,
+        "widthM": 45
+      }
+    ],
+    "HLH": [
+      {
+        "id": "14/32",
+        "lengthM": 1800,
+        "lat": 46.201557,
+        "lon": 121.9987781,
+        "heading": 125.63,
+        "osmWayID": 908710869
+      }
+    ],
+    "HMI": [
+      {
+        "id": "11/29",
+        "lengthM": 2400,
+        "surface": "混凝土",
+        "lat": 42.8408974,
+        "lon": 93.6708033,
+        "heading": 111.45,
+        "osmWayID": 27878974,
+        "widthM": 50
+      }
+    ],
+    "HNY": [
+      {
+        "id": "04/22",
+        "lengthM": 2600,
+        "lat": 26.7221755,
+        "lon": 112.6180743,
+        "heading": 38.78,
+        "osmWayID": 525117689,
+        "widthM": 45
+      }
+    ],
+    "HPG": [
+      {
+        "id": "17/35",
+        "lengthM": 2800,
+        "lat": 31.6261734,
+        "lon": 110.3399217,
+        "heading": 165.45,
+        "osmWayID": 361565007,
+        "widthM": 45
+      }
+    ],
+    "HQL": [
+      {
+        "id": "R353496",
+        "lengthM": 3800,
+        "widthM": 45,
+        "lat": 37.6613433,
+        "lon": 75.2888337,
+        "heading": 157.03,
+        "osmWayID": 1094263055
+      }
+    ],
+    "HQQ": [
+      {
+        "id": "03/21",
+        "lengthM": 2600,
+        "lat": 35.8693755,
+        "lon": 114.4658441,
+        "heading": 25.16,
+        "osmWayID": 1066028115,
+        "widthM": 45
+      }
+    ],
+    "HRB": [
+      {
+        "id": "05L/23R",
+        "lengthM": 3200,
+        "widthM": 45,
+        "surface": "沥青",
+        "heading": 39.0,
+        "lat": 45.6234,
+        "lon": 126.25
+      },
+      {
+        "id": "05R/23L",
+        "lengthM": 3600,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 45.5899119,
+        "lon": 126.223498,
+        "heading": 39.3,
+        "osmWayID": 1213900814
+      }
+    ],
+    "HSC": [
+      {
+        "id": "15/33",
+        "lengthM": 2800,
+        "lat": 24.9756542,
+        "lon": 113.4219882,
+        "heading": 148.33,
+        "osmWayID": 156072201,
+        "widthM": 45
+      }
+    ],
+    "HSN": [
+      {
+        "id": "18/36",
+        "lengthM": 2500,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 29.9347525,
+        "lon": 122.362252,
+        "heading": 174.81,
+        "osmWayID": 27940751
+      }
+    ],
+    "HTT": [
+      {
+        "id": "15/33",
+        "lengthM": 3600,
+        "lat": 38.1990765,
+        "lon": 90.8403845,
+        "heading": 146.13,
+        "osmWayID": 637881616,
+        "widthM": 45
+      }
+    ],
+    "HUO": [
+      {
+        "id": "11/29",
+        "lengthM": 2700,
+        "widthM": 45,
+        "lat": 45.487356,
+        "lon": 119.4063838,
+        "heading": 104.8,
+        "osmWayID": 779440483
+      }
+    ],
+    "HUZ": [
+      {
+        "id": "09/27",
+        "lengthM": 2400,
+        "lat": 23.0485359,
+        "lon": 114.6005983,
+        "heading": 87.66,
+        "osmWayID": 462684176
+      }
+    ],
+    "HXD": [
+      {
+        "id": "07/25",
+        "lengthM": 3000,
+        "lat": 37.1251983,
+        "lon": 97.2687263,
+        "heading": 71.88,
+        "osmWayID": 411687306,
+        "widthM": 45
+      }
+    ],
+    "HYN": [
+      {
+        "id": "03/21",
+        "lengthM": 2500,
+        "lat": 28.5625229,
+        "lon": 121.4287532,
+        "heading": 25.04,
+        "osmWayID": 1392400493,
+        "widthM": 60
+      }
+    ],
+    "HZA": [
+      {
+        "id": "18/36",
+        "lengthM": 2600,
+        "lat": 35.2139026,
+        "lon": 115.7364982,
+        "heading": 169.36,
+        "osmWayID": 386595751,
+        "widthM": 45
+      }
+    ],
+    "HZG": [
+      {
+        "id": "07/25",
+        "lengthM": 2500,
+        "lat": 33.1337846,
+        "lon": 107.2046645,
+        "heading": 70.46,
+        "osmWayID": 1072809202,
+        "widthM": 45
+      }
+    ],
+    "HZH": [
+      {
+        "id": "06/24",
+        "lengthM": 2200,
+        "lat": 26.3221787,
+        "lon": 109.1498791,
+        "heading": 60.36,
+        "osmWayID": 969596790,
+        "widthM": 45
+      }
+    ],
+    "INC": [
+      {
+        "id": "03/21",
+        "lengthM": 3600,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 38.3211985,
+        "lon": 106.3922859,
+        "heading": 29.35,
+        "osmWayID": 1461783872
+      }
+    ],
+    "IQM": [
+      {
+        "id": "04/22",
+        "lengthM": 2800,
+        "lat": 38.2338683,
+        "lon": 85.4646069,
+        "heading": 44.96,
+        "osmWayID": 637849684,
+        "widthM": 45
+      }
+    ],
+    "IQN": [
+      {
+        "id": "14/32",
+        "lengthM": 2600,
+        "widthM": 48,
+        "lat": 35.8030217,
+        "lon": 107.5989539,
+        "heading": 139.71,
+        "osmWayID": 147689778
+      }
+    ],
+    "JDZ": [
+      {
+        "id": "04/22",
+        "lengthM": 2400,
+        "surface": "混凝土",
+        "lat": 29.3389796,
+        "lon": 117.1758189,
+        "heading": 40.05,
+        "osmWayID": 37036549,
+        "widthM": 45
+      }
+    ],
+    "JGD": [
+      {
+        "id": "18/36",
+        "lengthM": 2300,
+        "surface": "混凝土",
+        "lat": 50.37111,
+        "lon": 124.1176073,
+        "heading": 170.25,
+        "osmWayID": 86020651,
+        "widthM": 45
+      }
+    ],
+    "JGN": [
+      {
+        "id": "14/32",
+        "lengthM": 3000,
+        "widthM": 40,
+        "surface": "paved",
+        "lat": 39.8596338,
+        "lon": 98.3383995,
+        "heading": 136.76,
+        "osmWayID": 98959314
+      }
+    ],
+    "JGS": [
+      {
+        "id": "08/26",
+        "lengthM": 2600,
+        "surface": "混凝土",
+        "lat": 26.8572413,
+        "lon": 114.7353442,
+        "heading": 80.74,
+        "osmWayID": 222440314
+      }
+    ],
+    "JIC": [
+      {
+        "id": "13/31",
+        "lengthM": 3000,
+        "surface": "混凝土",
+        "lat": 38.5421188,
+        "lon": 102.3484301,
+        "heading": 128.11,
+        "osmWayID": 221348279,
+        "widthM": 45
+      }
+    ],
+    "JIQ": [
+      {
+        "id": "03/21",
+        "lengthM": 2400,
+        "lat": 29.5147976,
+        "lon": 108.8317014,
+        "heading": 25.36,
+        "osmWayID": 189638300,
+        "widthM": 45
+      }
+    ],
+    "JIU": [
+      {
+        "id": "04/22",
+        "lengthM": 2800,
+        "widthM": 50,
+        "surface": "混凝土",
+        "lat": 29.4769571,
+        "lon": 115.8013696,
+        "heading": 38.18,
+        "osmWayID": 151462640
+      }
+    ],
+    "JMJ": [
+      {
+        "id": "12/30",
+        "lengthM": 2600,
+        "widthM": 45,
+        "lat": 22.4176,
+        "lon": 99.7842757,
+        "heading": 119.9,
+        "osmWayID": 761453385
+      }
+    ],
+    "JNG": [
+      {
+        "id": "09/27",
+        "lengthM": 2800,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 35.6474131,
+        "lon": 116.7433606,
+        "heading": 79.82,
+        "osmWayID": 1229646400
+      }
+    ],
+    "JNH": [
+      {
+        "id": "12/30",
+        "lengthM": 3400,
+        "widthM": 50,
+        "lat": 30.698004,
+        "lon": 120.6630991,
+        "heading": 110.42,
+        "osmWayID": 1454192913
+      }
+    ],
+    "JNZ": [
+      {
+        "id": "04/22",
+        "lengthM": 2500,
+        "lat": 40.9361355,
+        "lon": 121.2772188,
+        "heading": 30.95,
+        "osmWayID": 655728945,
+        "widthM": 45
+      }
+    ],
+    "JSJ": [
+      {
+        "id": "15/33",
+        "lengthM": 2500,
+        "surface": "混凝土",
+        "lat": 47.1085528,
+        "lon": 132.6576343,
+        "heading": 137.32,
+        "osmWayID": 521115629,
+        "widthM": 45
+      }
+    ],
+    "JUH": [
+      {
+        "id": "13/31",
+        "lengthM": 2400,
+        "surface": "混凝土",
+        "lat": 30.7409725,
+        "lon": 117.6864551,
+        "heading": 126.48,
+        "osmWayID": 239347143
+      }
+    ],
+    "JUZ": [
+      {
+        "id": "06/24",
+        "lengthM": 2600,
+        "lat": 28.966471,
+        "lon": 118.8992831,
+        "heading": 54.31,
+        "osmWayID": 52096990,
+        "widthM": 45
+      }
+    ],
+    "JXA": [
+      {
+        "id": "12/30",
+        "lengthM": 2800,
+        "widthM": 47,
+        "surface": "混凝土",
+        "lat": 45.2938045,
+        "lon": 131.1900301,
+        "heading": 110.07,
+        "osmWayID": 380093019
+      }
+    ],
+    "JZH": [
+      {
+        "id": "02/20",
+        "lengthM": 3200,
+        "surface": "混凝土",
+        "lat": 32.8531873,
+        "lon": 103.6821812,
+        "heading": 15.88,
+        "osmWayID": 977726950,
+        "widthM": 45
+      }
+    ],
+    "KGT": [
+      {
+        "id": "15/33",
+        "lengthM": 4000,
+        "widthM": 52,
+        "surface": "混凝土",
+        "lat": 30.1429241,
+        "lon": 101.7387885,
+        "heading": 149.52,
+        "osmWayID": 193242565
+      }
+    ],
+    "KJH": [
+      {
+        "id": "04/22",
+        "lengthM": 2600,
+        "lat": 26.9719099,
+        "lon": 107.9879547,
+        "heading": 34.12,
+        "osmWayID": 328359996
+      }
+    ],
+    "KJI": [
+      {
+        "id": "12/30",
+        "lengthM": 2500,
+        "surface": "混凝土",
+        "lat": 48.2223791,
+        "lon": 86.9955853,
+        "heading": 127.05,
+        "osmWayID": 183940003,
+        "widthM": 45
+      }
+    ],
+    "KOW": [
+      {
+        "id": "07/25",
+        "lengthM": 2600,
+        "lat": 25.8534509,
+        "lon": 114.7791469,
+        "heading": 62.9,
+        "osmWayID": 50062488,
+        "widthM": 45
+      }
+    ],
+    "KRL": [
+      {
+        "id": "04/22",
+        "lengthM": 2780,
+        "widthM": 45,
+        "lat": 41.6153089,
+        "lon": 86.1418638,
+        "heading": 45.27,
+        "osmWayID": 186823499
+      }
+    ],
+    "KRY": [
+      {
+        "id": "13/31",
+        "lengthM": 2600,
+        "lat": 45.4665524,
+        "lon": 84.9527382,
+        "heading": 138.5,
+        "osmWayID": 183830531,
+        "widthM": 45
+      }
+    ],
+    "KWE": [
+      {
+        "id": "01L/19R",
+        "lengthM": 3200,
+        "widthM": 45,
+        "surface": "混凝土",
+        "heading": 10.0,
+        "lat": 26.53845,
+        "lon": 106.800999
+      },
+      {
+        "id": "01R/19L",
+        "lengthM": 4000,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 26.5417645,
+        "lon": 106.8055997,
+        "heading": 9.91,
+        "osmWayID": 800113003
+      }
+    ],
+    "LCX": [
+      {
+        "id": "03/21",
+        "lengthM": 2400,
+        "surface": "Cement",
+        "lat": 25.6762441,
+        "lon": 116.7462916,
+        "heading": 22.38,
+        "osmWayID": 57358005,
+        "widthM": 50
+      }
+    ],
+    "LDS": [
+      {
+        "id": "12/30",
+        "lengthM": 2800,
+        "lat": 47.7527141,
+        "lon": 129.015512,
+        "heading": 105.08,
+        "osmWayID": 206203624,
+        "widthM": 45
+      }
+    ],
+    "LFQ": [
+      {
+        "id": "17/35",
+        "lengthM": 2600,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 36.1338887,
+        "lon": 111.6409331,
+        "heading": 170.02,
+        "osmWayID": 454505295
+      }
+    ],
+    "LHW": [
+      {
+        "id": "01/19",
+        "lengthM": 4000,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 36.5217009,
+        "lon": 103.6453697,
+        "heading": 357.17,
+        "osmWayID": 1019089290
+      },
+      {
+        "id": "18L/36R",
+        "lengthM": 4000,
+        "widthM": 45,
+        "surface": "沥青",
+        "heading": 177.0,
+        "lat": 36.513615,
+        "lon": 103.624935
+      },
+      {
+        "id": "18R/36L",
+        "lengthM": 3600,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 36.5134497,
+        "lon": 103.6208347,
+        "heading": 177.02,
+        "osmWayID": 31166994
+      }
+    ],
+    "LJG": [
+      {
+        "id": "02/20",
+        "lengthM": 3000,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 26.6770618,
+        "lon": 100.2447368,
+        "heading": 16.92,
+        "osmWayID": 24223268
+      }
+    ],
+    "LLB": [
+      {
+        "id": "03/21",
+        "lengthM": 2300,
+        "widthM": 27,
+        "surface": "沥青",
+        "lat": 25.4496465,
+        "lon": 107.961516,
+        "heading": 30.86,
+        "osmWayID": 508428308
+      }
+    ],
+    "LLF": [
+      {
+        "id": "18/36",
+        "lengthM": 2600,
+        "widthM": 48,
+        "lat": 26.3389016,
+        "lon": 111.6100106,
+        "heading": 174.04,
+        "osmWayID": 140160904
+      }
+    ],
+    "LLV": [
+      {
+        "id": "18/36",
+        "lengthM": 2600,
+        "lat": 37.6817853,
+        "lon": 111.1430292,
+        "heading": 172.11,
+        "osmWayID": 270713165
+      }
+    ],
+    "LNJ": [
+      {
+        "id": "16/34",
+        "lengthM": 2400,
+        "lat": 23.7390709,
+        "lon": 100.0244566,
+        "heading": 154.73,
+        "osmWayID": 24231934
+      }
+    ],
+    "LNL": [
+      {
+        "id": "08/26",
+        "lengthM": 2800,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 33.7898774,
+        "lon": 105.7888924,
+        "heading": 84.75,
+        "osmWayID": 482237714
+      }
+    ],
+    "LPF": [
+      {
+        "id": "05/23",
+        "lengthM": 2500,
+        "lat": 26.608754,
+        "lon": 104.9783185,
+        "heading": 50.03,
+        "osmWayID": 435907928,
+        "widthM": 45
+      }
+    ],
+    "LUM": [
+      {
+        "id": "05/23",
+        "lengthM": 2200,
+        "surface": "沥青",
+        "lat": 24.4001786,
+        "lon": 98.5308091,
+        "heading": 44.6,
+        "osmWayID": 24223569
+      }
+    ],
+    "LXA": [
+      {
+        "id": "09/27",
+        "lengthM": 4000,
+        "widthM": 45,
+        "surface": "混凝土"
+      },
+      {
+        "id": "10L/28R",
+        "lengthM": 4000,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 29.3014083,
+        "lon": 90.9080484,
+        "heading": 89.03,
+        "osmWayID": 1218168689
+      },
+      {
+        "id": "10R/28L",
+        "lengthM": 4000,
+        "widthM": 45,
+        "surface": "沥青",
+        "heading": 89.0,
+        "lat": 29.298067,
+        "lon": 90.912258
+      }
+    ],
+    "LYA": [
+      {
+        "id": "08/26",
+        "lengthM": 2500,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 34.7412983,
+        "lon": 112.3878636,
+        "heading": 75.98,
+        "osmWayID": 182072913
+      }
+    ],
+    "LYG": [
+      {
+        "id": "03/21",
+        "lengthM": 2800,
+        "lat": 34.4133721,
+        "lon": 119.1787489,
+        "heading": 26.44,
+        "osmWayID": 952687562,
+        "widthM": 45
+      }
+    ],
+    "LYI": [
+      {
+        "id": "17/35",
+        "lengthM": 3200,
+        "widthM": 60,
+        "surface": "paved",
+        "lat": 35.0526505,
+        "lon": 118.4118715,
+        "heading": 180.0,
+        "osmWayID": 32836194
+      }
+    ],
+    "LZG": [
+      {
+        "id": "03/21",
+        "lengthM": 2600,
+        "surface": "沥青",
+        "lat": 31.502656,
+        "lon": 106.0347649,
+        "heading": 29.14,
+        "osmWayID": 524532873,
+        "widthM": 45
+      }
+    ],
+    "LZH": [
+      {
+        "id": "16/34",
+        "lengthM": 2500,
+        "lat": 24.207744,
+        "lon": 109.3914447,
+        "heading": 155.28,
+        "osmWayID": 67297888
+      }
+    ],
+    "LZO": [
+      {
+        "id": "07/25",
+        "lengthM": 2700,
+        "lat": 29.0306349,
+        "lon": 105.4687464,
+        "heading": 72.52,
+        "osmWayID": 717867049,
+        "widthM": 45
+      }
+    ],
+    "LZY": [
+      {
+        "id": "05/23",
+        "lengthM": 3000,
+        "surface": "UNK",
+        "lat": 29.3036465,
+        "lon": 94.3351222,
+        "heading": 54.44,
+        "osmWayID": 214183573,
+        "widthM": 45
+      }
+    ],
+    "MIG": [
+      {
+        "id": "14/32",
+        "lengthM": 2400,
+        "lat": 31.4299338,
+        "lon": 104.7398566,
+        "heading": 142.29,
+        "osmWayID": 156783185
+      }
+    ],
+    "MXZ": [
+      {
+        "id": "04/22",
+        "lengthM": 2400,
+        "surface": "沥青",
+        "lat": 24.263598,
+        "lon": 116.0979776,
+        "heading": 41.15,
+        "osmWayID": 54690185,
+        "widthM": 45
+      }
+    ],
+    "NAO": [
+      {
+        "id": "06/24",
+        "lengthM": 2400,
+        "lat": 30.7983053,
+        "lon": 106.164665,
+        "heading": 58.48,
+        "osmWayID": 161851539,
+        "widthM": 50
+      }
+    ],
+    "NBS": [
+      {
+        "id": "01/19",
+        "lengthM": 2600,
+        "lat": 42.0669514,
+        "lon": 127.6022771,
+        "heading": 5.04,
+        "osmWayID": 183942900
+      }
+    ],
+    "NDG": [
+      {
+        "id": "17L/35R",
+        "lengthM": 3600,
+        "widthM": 50,
+        "surface": "混凝土",
+        "heading": 158.0,
+        "lat": 47.239601,
+        "lon": 123.918503
+      },
+      {
+        "id": "17R/35L",
+        "lengthM": 3000,
+        "widthM": 50,
+        "surface": "混凝土",
+        "lat": 47.2269086,
+        "lon": 123.9072987,
+        "heading": 157.53,
+        "osmWayID": 1080911722
+      }
+    ],
+    "NGQ": [
+      {
+        "id": "15/33",
+        "lengthM": 4500,
+        "surface": "沥青",
+        "lat": 32.0999257,
+        "lon": 80.0530815,
+        "heading": 152.25,
+        "osmWayID": 154378695,
+        "widthM": 45
+      }
+    ],
+    "NLH": [
+      {
+        "id": "05/23",
+        "lengthM": 3400,
+        "widthM": 50,
+        "surface": "混凝土",
+        "lat": 27.5403312,
+        "lon": 100.7592929,
+        "heading": 49.29,
+        "osmWayID": 376383692
+      }
+    ],
+    "NLT": [
+      {
+        "id": "08/26",
+        "lengthM": 2300,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 43.4317073,
+        "lon": 83.3774891,
+        "heading": 85.71,
+        "osmWayID": 183939092
+      }
+    ],
+    "NNY": [
+      {
+        "id": "05/23",
+        "lengthM": 2800,
+        "lat": 32.9826956,
+        "lon": 112.6174501,
+        "heading": 41.95,
+        "osmWayID": 62281895
+      }
+    ],
+    "NTG": [
+      {
+        "id": "18/36",
+        "lengthM": 3400,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 32.0741972,
+        "lon": 120.9800522,
+        "heading": 178.37,
+        "osmWayID": 62161159
+      }
+    ],
+    "NZH": [
+      {
+        "id": "12/30",
+        "lengthM": 2800,
+        "widthM": 45,
+        "surface": "混凝土",
+        "heading": 107.28,
+        "lat": 49.5667357,
+        "lon": 117.3295896,
+        "osmWayID": 103008571
+      }
+    ],
+    "NZL": [
+      {
+        "id": "02/20",
+        "lengthM": 2500,
+        "widthM": 45,
+        "lat": 47.8666281,
+        "lon": 122.7688974,
+        "heading": 10.96,
+        "osmWayID": 650795697
+      }
+    ],
+    "OHE": [
+      {
+        "id": "15/33",
+        "lengthM": 2800,
+        "surface": "混凝土",
+        "lat": 52.9144157,
+        "lon": 122.4273494,
+        "heading": 135.17,
+        "osmWayID": 209316705,
+        "widthM": 45
+      }
+    ],
+    "PVG": [
+      {
+        "id": "15/33",
+        "lengthM": 3400,
+        "widthM": 60,
+        "surface": "混凝土",
+        "lat": 31.1367357,
+        "lon": 121.8442467,
+        "heading": 162.11,
+        "osmWayID": 438751979
+      },
+      {
+        "id": "16L/34R",
+        "lengthM": 3800,
+        "widthM": 60,
+        "surface": "混凝土",
+        "heading": 162.0,
+        "lat": 31.143875,
+        "lon": 121.822311
+      },
+      {
+        "id": "16R/34L",
+        "lengthM": 3800,
+        "widthM": 60,
+        "surface": "混凝土",
+        "heading": 162.0,
+        "lat": 31.1427,
+        "lon": 121.817997
+      },
+      {
+        "id": "17L/35R",
+        "lengthM": 4000,
+        "widthM": 60,
+        "surface": "混凝土",
+        "heading": 162.0,
+        "lat": 31.144151,
+        "lon": 121.792503
+      },
+      {
+        "id": "17R/35L",
+        "lengthM": 3400,
+        "widthM": 60,
+        "surface": "混凝土",
+        "heading": 162.0,
+        "lat": 31.140249,
+        "lon": 121.788666
+      }
+    ],
+    "PZI": [
+      {
+        "id": "02/20",
+        "lengthM": 2800,
+        "surface": "Paved",
+        "lat": 26.5399647,
+        "lon": 101.798479,
+        "heading": 21.2,
+        "osmWayID": 138423007
+      }
+    ],
+    "QSZ": [
+      {
+        "id": "15/33",
+        "lengthM": 3000,
+        "widthM": 45,
+        "lat": 38.2441648,
+        "lon": 77.0568903,
+        "heading": 153.11,
+        "osmWayID": 466048335
+      }
+    ],
+    "RHT": [
+      {
+        "id": "13/31",
+        "lengthM": 2400,
+        "lat": 39.2252803,
+        "lon": 101.5494544,
+        "heading": 133.09,
+        "osmWayID": 528272997,
+        "widthM": 30
+      }
+    ],
+    "RIZ": [
+      {
+        "id": "13/31",
+        "lengthM": 2600,
+        "lat": 35.4052418,
+        "lon": 119.3242084,
+        "heading": 123.68,
+        "osmWayID": 411930398
+      }
+    ],
+    "RKZ": [
+      {
+        "id": "07/25",
+        "lengthM": 3000,
+        "widthM": 11,
+        "surface": "混凝土",
+        "lat": 29.3498001,
+        "lon": 89.2758295,
+        "heading": 71.08,
+        "osmWayID": 570206966
+      },
+      {
+        "id": "09/27",
+        "lengthM": 5000,
+        "widthM": 60,
+        "surface": "混凝土",
+        "lat": 29.3520671,
+        "lon": 89.3104639,
+        "heading": 91.91,
+        "osmWayID": 25349244
+      }
+    ],
+    "RLK": [
+      {
+        "id": "11/29",
+        "lengthM": 2600,
+        "widthM": 45,
+        "surface": "多孔沥青",
+        "lat": 40.9269153,
+        "lon": 107.7395085,
+        "heading": 110.24,
+        "osmWayID": 213128994
+      }
+    ],
+    "RQA": [
+      {
+        "id": "04/22",
+        "lengthM": 2800,
+        "widthM": 45,
+        "lat": 38.9747184,
+        "lon": 88.0083205,
+        "heading": 45.02,
+        "osmWayID": 637854018
+      }
+    ],
+    "SHF": [
+      {
+        "id": "09/27",
+        "lengthM": 2800,
+        "lat": 44.242154,
+        "lon": 85.8880517,
+        "heading": 93.28,
+        "osmWayID": 884079067,
+        "widthM": 45
+      }
+    ],
+    "SHS": [
+      {
+        "id": "01/19",
+        "lengthM": 2600,
+        "surface": "混凝土",
+        "lat": 30.2927095,
+        "lon": 112.4484127,
+        "heading": 2.0,
+        "osmWayID": 793511678,
+        "widthM": 45
+      }
+    ],
+    "SQD": [
+      {
+        "id": "06/24",
+        "lengthM": 2400,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 28.3796943,
+        "lon": 117.9642866,
+        "heading": 59.54,
+        "osmWayID": 356321911
+      }
+    ],
+    "SQJ": [
+      {
+        "id": "06/24",
+        "lengthM": 2600,
+        "lat": 26.4262724,
+        "lon": 117.8336874,
+        "heading": 55.09,
+        "osmWayID": 432047731,
+        "widthM": 45
+      }
+    ],
+    "SYM": [
+      {
+        "id": "18/36",
+        "lengthM": 2470,
+        "lat": 22.7936655,
+        "lon": 100.9592828,
+        "heading": 174.87,
+        "osmWayID": 24231936,
+        "widthM": 45
+      }
+    ],
+    "TAO": [
+      {
+        "id": "16/34",
+        "lengthM": 3600,
+        "widthM": 60,
+        "surface": "混凝土",
+        "lat": 36.3657962,
+        "lon": 120.0992938,
+        "heading": 162.43,
+        "osmWayID": 569512153
+      },
+      {
+        "id": "17/35",
+        "lengthM": 3600,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 36.3555439,
+        "lon": 120.0777772,
+        "heading": 162.5,
+        "osmWayID": 569512154
+      }
+    ],
+    "TCG": [
+      {
+        "id": "12/30",
+        "lengthM": 2380,
+        "widthM": 45,
+        "lat": 46.6718946,
+        "lon": 83.3435157,
+        "heading": 123.76,
+        "osmWayID": 37933520
+      }
+    ],
+    "TCZ": [
+      {
+        "id": "18/36",
+        "lengthM": 2350,
+        "lat": 24.9381186,
+        "lon": 98.4857177,
+        "heading": 180.0,
+        "osmWayID": 183941494,
+        "widthM": 45
+      }
+    ],
+    "TEN": [
+      {
+        "id": "04/22",
+        "lengthM": 2750,
+        "surface": "沥青",
+        "lat": 27.8863317,
+        "lon": 109.3115089,
+        "heading": 42.51,
+        "osmWayID": 375934850
+      }
+    ],
+    "TFU": [
+      {
+        "id": "01/19",
+        "lengthM": 4000,
+        "widthM": 60,
+        "surface": "混凝土",
+        "lat": 30.3071677,
+        "lon": 104.4253736,
+        "heading": 22.07,
+        "osmWayID": 813928250
+      },
+      {
+        "id": "02/20",
+        "lengthM": 3200,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 30.2909735,
+        "lon": 104.4447025,
+        "heading": 22.09,
+        "osmWayID": 813928251
+      },
+      {
+        "id": "11/29",
+        "lengthM": 3800,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 30.3087303,
+        "lon": 104.4782038,
+        "heading": 112.31,
+        "osmWayID": 813928257
+      }
+    ],
+    "TGO": [
+      {
+        "id": "02/20",
+        "lengthM": 2300,
+        "surface": "混凝土",
+        "lat": 43.5551743,
+        "lon": 122.1988826,
+        "heading": 16.62,
+        "osmWayID": 70684226
+      }
+    ],
+    "THQ": [
+      {
+        "id": "10/28",
+        "lengthM": 2800,
+        "widthM": 45,
+        "lat": 34.5601211,
+        "lon": 105.8603593,
+        "heading": 101.45,
+        "osmWayID": 49796727
+      }
+    ],
+    "TLQ": [
+      {
+        "id": "09/27",
+        "lengthM": 2800,
+        "lat": 43.0308269,
+        "lon": 89.1011507,
+        "heading": 89.46,
+        "osmWayID": 184991935,
+        "widthM": 45
+      }
+    ],
+    "TNH": [
+      {
+        "id": "05/23",
+        "lengthM": 2300,
+        "lat": 42.0477669,
+        "lon": 125.7333661,
+        "heading": 36.91,
+        "osmWayID": 426801277
+      }
+    ],
+    "TVS": [
+      {
+        "id": "10/28",
+        "lengthM": 2700,
+        "surface": "混凝土",
+        "lat": 39.7177356,
+        "lon": 118.0030842,
+        "heading": 93.69,
+        "osmWayID": 344501356
+      }
+    ],
+    "TWC": [
+      {
+        "id": "02/20",
+        "lengthM": 2600,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 39.8900216,
+        "lon": 79.2353242,
+        "heading": 22.39,
+        "osmWayID": 881166195
+      }
+    ],
+    "TXN": [
+      {
+        "id": "13/31",
+        "lengthM": 2600,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 29.7337108,
+        "lon": 118.2561661,
+        "heading": 128.06,
+        "osmWayID": 94920425
+      }
+    ],
+    "TYN": [
+      {
+        "id": "13L/31R",
+        "lengthM": 3600,
+        "widthM": 45,
+        "surface": "混凝土",
+        "heading": 127.0,
+        "lat": 37.7469,
+        "lon": 112.628498
+      },
+      {
+        "id": "13R/31L",
+        "lengthM": 3600,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 37.7348357,
+        "lon": 112.6393695,
+        "heading": 127.02,
+        "osmWayID": 1448363413
+      }
+    ],
+    "UCB": [
+      {
+        "id": "09/27",
+        "lengthM": 3200,
+        "surface": "混凝土",
+        "lat": 41.1301735,
+        "lon": 113.106573,
+        "heading": 81.92,
+        "osmWayID": 400511031,
+        "widthM": 45
+      }
+    ],
+    "URC": [
+      {
+        "id": "07/25",
+        "lengthM": 3600,
+        "widthM": 45,
+        "surface": "沥青",
+        "heading": 74.0,
+        "lat": 43.9071,
+        "lon": 87.474247
+      },
+      {
+        "id": "08L/26R",
+        "lengthM": 3200,
+        "widthM": 60,
+        "surface": "多孔沥青",
+        "lat": 43.9277709,
+        "lon": 87.4736577,
+        "heading": 73.57,
+        "osmWayID": 1445638804
+      },
+      {
+        "id": "08R/26L",
+        "lengthM": 3600,
+        "widthM": 60,
+        "surface": "多孔沥青",
+        "lat": 43.9239393,
+        "lon": 87.472555,
+        "heading": 73.51,
+        "osmWayID": 1445638805
+      }
+    ],
+    "UYN": [
+      {
+        "id": "16/34",
+        "lengthM": 2800,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 38.358873,
+        "lon": 109.5916164,
+        "heading": 156.54,
+        "osmWayID": 167714041
+      }
+    ],
+    "WDS": [
+      {
+        "id": "13/31",
+        "lengthM": 2600,
+        "widthM": 45,
+        "lat": 32.5931188,
+        "lon": 110.9061322,
+        "heading": 131.14,
+        "osmWayID": 539199358
+      }
+    ],
+    "WEF": [
+      {
+        "id": "17/35",
+        "lengthM": 2600,
+        "surface": "混凝土",
+        "lat": 36.6468749,
+        "lon": 119.1186749,
+        "heading": 163.87,
+        "osmWayID": 150912932
+      }
+    ],
+    "WGN": [
+      {
+        "id": "03/21",
+        "lengthM": 2600,
+        "widthM": 45,
+        "lat": 26.8061828,
+        "lon": 110.6412016,
+        "heading": 27.87,
+        "osmWayID": 555237347
+      }
+    ],
+    "WHA": [
+      {
+        "id": "06/24",
+        "lengthM": 2800,
+        "lat": 31.1043803,
+        "lon": 118.6670131,
+        "heading": 49.94,
+        "osmWayID": 888661191,
+        "widthM": 45
+      }
+    ],
+    "WMT": [
+      {
+        "id": "17/35",
+        "lengthM": 2600,
+        "widthM": 45,
+        "lat": 27.9623959,
+        "lon": 106.4355199,
+        "heading": 173.14,
+        "osmWayID": 484724982
+      }
+    ],
+    "WNH": [
+      {
+        "id": "02/20",
+        "lengthM": 2400,
+        "lat": 23.5583113,
+        "lon": 104.3254607,
+        "heading": 19.0,
+        "osmWayID": 183942379
+      }
+    ],
+    "WNZ": [
+      {
+        "id": "03/21",
+        "lengthM": 3200,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 27.9084918,
+        "lon": 120.8521725,
+        "heading": 28.09,
+        "osmWayID": 299421218
+      }
+    ],
+    "WSK": [
+      {
+        "id": "06/24",
+        "lengthM": 2600,
+        "lat": 31.068974,
+        "lon": 109.7091941,
+        "heading": 52.76,
+        "osmWayID": 679205561,
+        "widthM": 45
+      }
+    ],
+    "WUA": [
+      {
+        "id": "01/19",
+        "lengthM": 2600,
+        "widthM": 45,
+        "surface": "混凝土",
+        "heading": 8.32,
+        "lat": 39.7935222,
+        "lon": 106.7993713,
+        "osmWayID": 127079781
+      }
+    ],
+    "WUH": [
+      {
+        "id": "04/22",
+        "lengthM": 3400,
+        "widthM": 45,
+        "surface": "沥青",
+        "heading": 42.0,
+        "lat": 30.783751,
+        "lon": 114.208
+      },
+      {
+        "id": "05L/23R",
+        "lengthM": 3600,
+        "widthM": 60,
+        "surface": "混凝土",
+        "heading": 46.0,
+        "lat": 30.769804,
+        "lon": 114.223244
+      },
+      {
+        "id": "05R/23L",
+        "lengthM": 3200,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 30.7690249,
+        "lon": 114.2274362,
+        "heading": 41.31,
+        "osmWayID": 1344550775
+      }
+    ],
+    "WUS": [
+      {
+        "id": "03/21",
+        "lengthM": 2400,
+        "surface": "CEM",
+        "lat": 27.7008423,
+        "lon": 118.0002935,
+        "heading": 23.56,
+        "osmWayID": 50893280,
+        "widthM": 45
+      }
+    ],
+    "WUT": [
+      {
+        "id": "08/26",
+        "lengthM": 2600,
+        "lat": 38.5970645,
+        "lon": 112.9675908,
+        "heading": 70.89,
+        "osmWayID": 255524004
+      }
+    ],
+    "WUZ": [
+      {
+        "id": "04/22",
+        "lengthM": 2500,
+        "widthM": 36,
+        "surface": "沥青",
+        "lat": 23.4031884,
+        "lon": 111.0993053,
+        "heading": 41.06,
+        "osmWayID": 635312162
+      }
+    ],
+    "WXN": [
+      {
+        "id": "11/29",
+        "lengthM": 2400,
+        "lat": 30.8011693,
+        "lon": 108.4349268,
+        "heading": 111.59,
+        "osmWayID": 164854499,
+        "widthM": 45
+      }
+    ],
+    "XAI": [
+      {
+        "id": "07/25",
+        "lengthM": 2700,
+        "widthM": 50,
+        "surface": "沥青",
+        "lat": 32.5412259,
+        "lon": 114.0801436,
+        "heading": 64.22,
+        "osmWayID": 119226426
+      }
+    ],
+    "XFN": [
+      {
+        "id": "01/19",
+        "lengthM": 2600,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 32.1513941,
+        "lon": 112.2910078,
+        "heading": 9.88,
+        "osmWayID": 793700234
+      }
+    ],
+    "XIL": [
+      {
+        "id": "04/22",
+        "lengthM": 2800,
+        "surface": "混凝土",
+        "lat": 43.9119345,
+        "lon": 115.9603345,
+        "heading": 28.12,
+        "osmWayID": 779374405
+      }
+    ],
+    "XIY": [
+      {
+        "id": "05L/23R",
+        "lengthM": 3800,
+        "widthM": 45,
+        "surface": "沥青",
+        "heading": 49.0,
+        "lat": 34.453429,
+        "lon": 108.751187
+      },
+      {
+        "id": "05R/23L",
+        "lengthM": 3800,
+        "widthM": 60,
+        "surface": "多孔沥青"
+      },
+      {
+        "id": "06L/24R",
+        "lengthM": 3800,
+        "widthM": 60,
+        "surface": "混凝土",
+        "heading": 49.0,
+        "lat": 34.432257,
+        "lon": 108.766613
+      },
+      {
+        "id": "06R/24L",
+        "lengthM": 3000,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 34.4320366,
+        "lon": 108.7726108,
+        "heading": 48.68,
+        "osmWayID": 1157088375
+      }
+    ],
+    "XNN": [
+      {
+        "id": "11/29",
+        "lengthM": 3800,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 36.5303206,
+        "lon": 102.0394952,
+        "heading": 109.07,
+        "osmWayID": 182933614
+      }
+    ],
+    "YBP": [
+      {
+        "id": "11/29",
+        "lengthM": 2600,
+        "lat": 28.8583327,
+        "lon": 104.526705,
+        "heading": 107.28,
+        "osmWayID": 297516350
+      }
+    ],
+    "YIC": [
+      {
+        "id": "06/24",
+        "lengthM": 2400,
+        "lat": 27.802458,
+        "lon": 114.306345,
+        "heading": 53.69,
+        "osmWayID": 245855233,
+        "widthM": 45
+      }
+    ],
+    "YIE": [
+      {
+        "id": "08/26",
+        "lengthM": 2400,
+        "lat": 47.310621,
+        "lon": 119.9118421,
+        "heading": 72.61,
+        "osmWayID": 303006643
+      }
+    ],
+    "YIH": [
+      {
+        "id": "14/32",
+        "lengthM": 3200,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 30.5546171,
+        "lon": 111.4823344,
+        "heading": 133.39,
+        "osmWayID": 51910853
+      }
+    ],
+    "YIN": [
+      {
+        "id": "06/24",
+        "lengthM": 2400,
+        "widthM": 45,
+        "lat": 43.9560899,
+        "lon": 81.3305404,
+        "heading": 61.25,
+        "osmWayID": 25108567
+      }
+    ],
+    "YIW": [
+      {
+        "id": "02/20",
+        "lengthM": 3000,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 29.3408397,
+        "lon": 120.0308534,
+        "heading": 18.25,
+        "osmWayID": 93077848
+      }
+    ],
+    "YKH": [
+      {
+        "id": "04/22",
+        "lengthM": 2500,
+        "lat": 40.5424283,
+        "lon": 122.3586132,
+        "heading": 28.92,
+        "osmWayID": 652882530,
+        "widthM": 45
+      }
+    ],
+    "YLX": [
+      {
+        "id": "04/22",
+        "lengthM": 2600,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 22.4334702,
+        "lon": 110.1203709,
+        "heading": 34.45,
+        "osmWayID": 761265052
+      }
+    ],
+    "YNT": [
+      {
+        "id": "05/23",
+        "lengthM": 3400,
+        "surface": "混凝土",
+        "lat": 37.6600943,
+        "lon": 120.978728,
+        "heading": 42.18,
+        "osmWayID": 395921775,
+        "widthM": 45
+      }
+    ],
+    "YNZ": [
+      {
+        "id": "04/22",
+        "lengthM": 2800,
+        "widthM": 50,
+        "surface": "混凝土",
+        "lat": 33.4283405,
+        "lon": 120.2051831,
+        "heading": 38.38,
+        "osmWayID": 153970115
+      }
+    ],
+    "YSQ": [
+      {
+        "id": "04/22",
+        "lengthM": 2500,
+        "widthM": 45,
+        "lat": 44.9309652,
+        "lon": 124.5520214,
+        "heading": 32.72,
+        "osmWayID": 759490981
+      }
+    ],
+    "YTW": [
+      {
+        "id": "08/26",
+        "lengthM": 3200,
+        "widthM": 45,
+        "lat": 36.8085856,
+        "lon": 81.7832256,
+        "heading": 83.0,
+        "osmWayID": 854882021
+      }
+    ],
+    "YTY": [
+      {
+        "id": "17/35",
+        "lengthM": 3200,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 32.5669697,
+        "lon": 119.7187593,
+        "heading": 166.89,
+        "osmWayID": 235940188
+      }
+    ],
+    "YUS": [
+      {
+        "id": "10/28",
+        "lengthM": 3800,
+        "surface": "混凝土",
+        "lat": 32.836489,
+        "lon": 97.0363815,
+        "heading": 103.04,
+        "osmWayID": 184551627,
+        "widthM": 45
+      }
+    ],
+    "YYA": [
+      {
+        "id": "18/36",
+        "lengthM": 2600,
+        "lat": 29.3127612,
+        "lon": 113.2817945,
+        "heading": 179.63,
+        "osmWayID": 482793878,
+        "widthM": 45
+      }
+    ],
+    "YZY": [
+      {
+        "id": "11/29",
+        "lengthM": 3000,
+        "lat": 38.8079947,
+        "lon": 100.6610155,
+        "heading": 113.01,
+        "osmWayID": 238869432,
+        "widthM": 60
+      }
+    ],
+    "ZFL": [
+      {
+        "id": "Unknown/Unknown",
+        "lengthM": 2800,
+        "lat": 43.0881874,
+        "lon": 81.2243912,
+        "heading": 64.96,
+        "osmWayID": 1094260469,
+        "widthM": 45
+      }
+    ],
+    "ZHA": [
+      {
+        "id": "15/33",
+        "lengthM": 3200,
+        "lat": 21.4836941,
+        "lon": 110.5937849,
+        "heading": 149.96,
+        "osmWayID": 951692889,
+        "widthM": 45
+      }
+    ],
+    "ZHY": [
+      {
+        "id": "09/27",
+        "lengthM": 2800,
+        "surface": "混凝土",
+        "lat": 37.5731895,
+        "lon": 105.1547839,
+        "heading": 87.81,
+        "osmWayID": 189427409,
+        "widthM": 45
+      }
+    ],
+    "ZQZ": [
+      {
+        "id": "12/30",
+        "lengthM": 3000,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 40.7386103,
+        "lon": 114.9342833,
+        "heading": 111.74,
+        "osmWayID": 25476780
+      }
+    ],
+    "ZUH": [
+      {
+        "id": "05/23",
+        "lengthM": 4120,
+        "widthM": 45,
+        "surface": "多孔沥青",
+        "lat": 22.0067839,
+        "lon": 113.37667,
+        "heading": 44.59,
+        "osmWayID": 140576955
+      }
+    ],
+    "ZYI": [
+      {
+        "id": "18/36",
+        "lengthM": 2800,
+        "lat": 27.8112169,
+        "lon": 107.2459645,
+        "heading": 182.63,
+        "osmWayID": 332897694
+      }
+    ],
+    "AAC": [
+      {
+        "id": "16L/34R",
+        "lengthM": 3019,
+        "widthM": 45,
+        "surface": "沥青",
+        "heading": 157.0,
+        "lat": 31.073249,
+        "lon": 33.835849
+      },
+      {
+        "id": "16R/34L",
+        "lengthM": 3019,
+        "widthM": 45,
+        "surface": "沥青",
+        "heading": 157.12,
+        "lat": 31.037809,
+        "lon": 33.8191209,
+        "osmWayID": 1110772410
+      }
+    ],
+    "ABB": [
+      {
+        "id": "11/29",
+        "lengthM": 3400,
+        "widthM": 58,
+        "surface": "沥青",
+        "lat": 6.2037382,
+        "lon": 6.6666573,
+        "heading": 108.18,
+        "osmWayID": 495494307
+      }
+    ],
+    "ALA": [
+      {
+        "id": "05L/23R",
+        "lengthM": 4500,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 43.3588877,
+        "lon": 77.0484775,
+        "heading": 55.74,
+        "osmWayID": 53266934
+      },
+      {
+        "id": "05R/23L",
+        "lengthM": 4400,
+        "widthM": 45,
+        "surface": "沥青",
+        "heading": 56.0,
+        "lat": 43.35236,
+        "lon": 77.039902
+      }
+    ],
+    "AWA": [
+      {
+        "id": "01/19",
+        "lengthM": 3000,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 7.1012204,
+        "lon": 38.3965752,
+        "heading": 9.48,
+        "osmWayID": 454875972
+      }
+    ],
+    "BCD": [
+      {
+        "id": "03/21",
+        "lengthM": 2000,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 10.7766328,
+        "lon": 123.0190936,
+        "heading": 29.75,
+        "osmWayID": 56471067
+      }
+    ],
+    "BCU": [
+      {
+        "id": "17/35",
+        "lengthM": 3400,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 10.4828757,
+        "lon": 9.7439255,
+        "heading": 170.26,
+        "osmWayID": 501791288
+      }
+    ],
+    "BEG": [
+      {
+        "id": "12L/30R",
+        "lengthM": 3400,
+        "widthM": 45,
+        "surface": "沥青",
+        "heading": 122.0,
+        "lat": 44.818426,
+        "lon": 20.309212
+      },
+      {
+        "id": "12R/30L",
+        "lengthM": 3500,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 44.8168895,
+        "lon": 20.3081555,
+        "heading": 122.02,
+        "osmWayID": 1323101534
+      }
+    ],
+    "BEM": [
+      {
+        "id": "05/23",
+        "lengthM": 2490,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 32.4016182,
+        "lon": -6.3162793,
+        "heading": 45.28,
+        "osmWayID": 108131970
+      }
+    ],
+    "BJV": [
+      {
+        "id": "10L/28R",
+        "lengthM": 3000,
+        "widthM": 45,
+        "surface": "混凝土",
+        "heading": 104.0,
+        "lat": 37.25115,
+        "lon": 27.66535
+      },
+      {
+        "id": "10R/28L",
+        "lengthM": 2940,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 37.2501388,
+        "lon": 27.6620953,
+        "heading": 106.64,
+        "osmWayID": 1426689454
+      }
+    ],
+    "BLR": [
+      {
+        "id": "09L/27R",
+        "lengthM": 4000,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 13.2070048,
+        "lon": 77.7045406,
+        "heading": 90.49,
+        "osmWayID": 33494874
+      },
+      {
+        "id": "09R/27L",
+        "lengthM": 4000,
+        "widthM": 45,
+        "surface": "沥青",
+        "heading": 92.0,
+        "lat": 13.189574,
+        "lon": 77.708428
+      }
+    ],
+    "BSA": [
+      {
+        "id": "01/19",
+        "lengthM": 1082,
+        "widthM": 35,
+        "surface": "SAN"
+      },
+      {
+        "id": "09/27",
+        "lengthM": 2400,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 11.2751484,
+        "lon": 49.1357762,
+        "heading": 88.93,
+        "osmWayID": 28581606
+      }
+    ],
+    "BSG": [
+      {
+        "id": "03/21",
+        "lengthM": 3310,
+        "widthM": 61,
+        "surface": "沥青",
+        "lat": 1.9025379,
+        "lon": 9.8059327,
+        "heading": 26.48,
+        "osmWayID": 160572958
+      }
+    ],
+    "BVB": [
+      {
+        "id": "8/26",
+        "lengthM": 2700,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 2.8464286,
+        "lon": -60.6899188,
+        "heading": 62.72,
+        "osmWayID": 785968251,
+        "osmWayIDs": [
+          785968251,
+          34799124
+        ]
+      }
+    ],
+    "BXY": [
+      {
+        "id": "05/23",
+        "lengthM": 3200,
+        "widthM": 60,
+        "surface": "沥青",
+        "lat": 45.6219313,
+        "lon": 63.2106692,
+        "heading": 56.82,
+        "osmWayID": 37591623
+      }
+    ],
+    "CFE": [
+      {
+        "id": "01/19",
+        "lengthM": 705,
+        "widthM": 60,
+        "surface": "草地",
+        "heading": 7.3,
+        "lat": 45.7845722,
+        "lon": 3.1520625,
+        "osmWayID": 27380829
+      },
+      {
+        "id": "08/26",
+        "lengthM": 3013,
+        "widthM": 45,
+        "surface": "沥青",
+        "heading": 82.0,
+        "lat": 45.786701,
+        "lon": 3.16999
+      },
+      {
+        "id": "08L/26R",
+        "lengthM": 900,
+        "widthM": 49,
+        "surface": "草地",
+        "heading": 82.03,
+        "lat": 45.7876646,
+        "lon": 3.1610279,
+        "osmWayID": 27380828
+      }
+    ],
+    "CFK": [
+      {
+        "id": "07/25",
+        "lengthM": 1650,
+        "widthM": 30,
+        "surface": "沥青",
+        "heading": 66.0,
+        "lat": 36.212563,
+        "lon": 1.331543
+      },
+      {
+        "id": "08/26",
+        "lengthM": 2680,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 36.2167883,
+        "lon": 1.3401053,
+        "heading": 77.11,
+        "osmWayID": 87872346
+      }
+    ],
+    "CNN": [
+      {
+        "id": "07/25",
+        "lengthM": 3050,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 11.9175661,
+        "lon": 75.5443183,
+        "heading": 69.03,
+        "osmWayID": 392012103
+      }
+    ],
+    "COV": [
+      {
+        "id": "03L/21R",
+        "lengthM": 3500,
+        "widthM": 60,
+        "surface": "混凝土",
+        "lat": 36.8928895,
+        "lon": 35.0694369,
+        "heading": 31.41,
+        "osmWayID": 845716145,
+        "osmWayIDs": [
+          845716145,
+          1431694748
+        ]
+      },
+      {
+        "id": "03R/21L",
+        "lengthM": 3500,
+        "widthM": 60,
+        "surface": "混凝土",
+        "lat": 36.8918113,
+        "lon": 35.0714187,
+        "heading": 31.26,
+        "osmWayID": 845716144
+      }
+    ],
+    "CWB": [
+      {
+        "id": "11/29",
+        "lengthM": 1798,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": -25.528542,
+        "lon": -49.1711178,
+        "heading": 91.7,
+        "osmWayID": 10492705
+      },
+      {
+        "id": "15/33",
+        "lengthM": 2218,
+        "widthM": 45,
+        "surface": "沥青",
+        "heading": 136.0,
+        "lat": -25.529117,
+        "lon": -49.175043
+      }
+    ],
+    "CXR": [
+      {
+        "id": "02L/20R",
+        "lengthM": 3048,
+        "widthM": 45,
+        "surface": "混凝土",
+        "heading": 19.0,
+        "lat": 11.998123,
+        "lon": 109.219322
+      },
+      {
+        "id": "02R/20L",
+        "lengthM": 3048,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 11.9946915,
+        "lon": 109.22107,
+        "heading": 18.77,
+        "osmWayID": 585312552
+      }
+    ],
+    "DRP": [
+      {
+        "id": "05/23",
+        "lengthM": 2500,
+        "widthM": 45,
+        "surface": "多孔沥青",
+        "lat": 13.1125611,
+        "lon": 123.6775071,
+        "heading": 47.11,
+        "osmWayID": 678520560
+      }
+    ],
+    "DSY": [
+      {
+        "id": "03/21",
+        "lengthM": 3200,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 10.9144637,
+        "lon": 103.2266659,
+        "heading": 27.03,
+        "osmWayID": 664066811
+      }
+    ],
+    "DUR": [
+      {
+        "id": "06/24",
+        "lengthM": 3700,
+        "widthM": 60,
+        "surface": "沥青",
+        "heading": 37.13,
+        "lat": -29.6117722,
+        "lon": 31.1193128,
+        "osmWayID": 43744783
+      }
+    ],
+    "ECN": [
+      {
+        "id": "11L/29R",
+        "lengthM": 2755,
+        "widthM": 45,
+        "surface": "混凝土",
+        "heading": 107.0,
+        "lat": 35.155138,
+        "lon": 33.501528
+      },
+      {
+        "id": "11R/29L",
+        "lengthM": 3200,
+        "widthM": 45,
+        "lat": 35.1494716,
+        "lon": 33.5128379,
+        "heading": 111.87,
+        "osmWayID": 460738620
+      }
+    ],
+    "ENO": [
+      {
+        "id": "02/20",
+        "lengthM": 2200,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": -27.2269991,
+        "lon": -55.8373797,
+        "heading": 12.43,
+        "osmWayID": 210057836
+      }
+    ],
+    "ETM": [
+      {
+        "id": "01/19",
+        "lengthM": 3600,
+        "lat": 29.7272077,
+        "lon": 35.0141367,
+        "heading": 13.68,
+        "osmWayID": 725423108,
+        "widthM": 45
+      }
+    ],
+    "FSZ": [
+      {
+        "id": "12/30",
+        "lengthM": 2200,
+        "widthM": 60,
+        "surface": "asphalt concrete",
+        "heading": 112.1,
+        "lat": 34.7959912,
+        "lon": 138.1894418,
+        "osmWayID": 158625780
+      }
+    ],
+    "FUK": [
+      {
+        "id": "16L/34R",
+        "lengthM": 2800,
+        "widthM": 60,
+        "surface": "沥青",
+        "heading": 150.0,
+        "lat": 33.585951,
+        "lon": 130.450493
+      },
+      {
+        "id": "16R/34L",
+        "lengthM": 2500,
+        "widthM": 60,
+        "surface": "沥青",
+        "lat": 33.5861379,
+        "lon": 130.4479323,
+        "heading": 150.34,
+        "osmWayID": 922841352
+      }
+    ],
+    "GDL": [
+      {
+        "id": "11L/29R",
+        "lengthM": 3538,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 20.5244764,
+        "lon": -103.311118,
+        "heading": 114.1,
+        "osmWayID": 1034891402
+      },
+      {
+        "id": "11R/29L",
+        "lengthM": 4000,
+        "widthM": 60,
+        "surface": "沥青",
+        "heading": 113.0,
+        "lat": 20.521429,
+        "lon": -103.310181
+      }
+    ],
+    "GHV": [
+      {
+        "id": "03/21",
+        "lengthM": 2820,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 45.7062173,
+        "lon": 25.5235113,
+        "heading": 36.17,
+        "osmWayID": 700134967
+      }
+    ],
+    "GOH": [
+      {
+        "id": "04/22",
+        "lengthM": 2200,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 64.1912157,
+        "lon": -51.6788843,
+        "heading": 18.27,
+        "osmWayID": 1123194200
+      }
+    ],
+    "GOX": [
+      {
+        "id": "10/28",
+        "lengthM": 3500,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 15.7444114,
+        "lon": 73.8607918,
+        "heading": 94.72,
+        "osmWayID": 1124152772
+      }
+    ],
+    "GRV": [
+      {
+        "id": "08/26",
+        "lengthM": 3200,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 43.3890902,
+        "lon": 45.6803421,
+        "heading": 86.76,
+        "osmWayID": 1436265217
+      }
+    ],
+    "HMB": [
+      {
+        "id": "15/33",
+        "lengthM": 3000,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 26.3427119,
+        "lon": 31.7428783,
+        "heading": 149.23,
+        "osmWayID": 101613576
+      }
+    ],
+    "HSA": [
+      {
+        "id": "05/23",
+        "lengthM": 3300,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 43.3111463,
+        "lon": 68.5503986,
+        "heading": 55.6,
+        "osmWayID": 880808360
+      }
+    ],
+    "HSR": [
+      {
+        "id": "05/23",
+        "lengthM": 3040,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 22.3791061,
+        "lon": 71.039755,
+        "heading": 47.97,
+        "osmWayID": 1207219823
+      }
+    ],
+    "IBR": [
+      {
+        "id": "03L/21R",
+        "lengthM": 2700,
+        "widthM": 46,
+        "surface": "沥青",
+        "lat": 36.1817644,
+        "lon": 140.4133311,
+        "heading": 19.73,
+        "osmWayID": 152988285
+      },
+      {
+        "id": "03R/21L",
+        "lengthM": 2700,
+        "widthM": 46,
+        "surface": "混凝土",
+        "heading": 20.0,
+        "lat": 36.181051,
+        "lon": 140.415504
+      }
+    ],
+    "IXE": [
+      {
+        "id": "06/24",
+        "lengthM": 2449,
+        "widthM": 46,
+        "surface": "混凝土",
+        "lat": 12.9543314,
+        "lon": 74.8862646,
+        "heading": 58.21,
+        "osmWayID": 98623865
+      }
+    ],
+    "JAF": [
+      {
+        "id": "05/23",
+        "lengthM": 1400,
+        "widthM": 30,
+        "surface": "沥青",
+        "lat": 9.7951229,
+        "lon": 80.0729197,
+        "heading": 45.47,
+        "osmWayID": 29462306
+      }
+    ],
+    "JAV": [
+      {
+        "id": "06/24",
+        "lengthM": 845,
+        "widthM": 30,
+        "surface": "沥青",
+        "lat": 69.2432078,
+        "lon": -51.0571214,
+        "heading": 35.87,
+        "osmWayID": 1047636680
+      }
+    ],
+    "JIJ": [
+      {
+        "id": "3/21",
+        "lengthM": 2500,
+        "surface": "沥青",
+        "lat": 9.3323767,
+        "lon": 42.9119934,
+        "heading": 28.57,
+        "osmWayID": 98236906,
+        "widthM": 45
+      }
+    ],
+    "JPA": [
+      {
+        "id": "16/34",
+        "lengthM": 2515,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": -7.1485661,
+        "lon": -34.9506531,
+        "heading": 135.4,
+        "osmWayID": 176516893
+      }
+    ],
+    "KER": [
+      {
+        "id": "16L/34R",
+        "lengthM": 3851,
+        "widthM": 45,
+        "surface": "沥青",
+        "heading": 158.0,
+        "lat": 30.273271,
+        "lon": 56.951496
+      },
+      {
+        "id": "16R/34L",
+        "lengthM": 3850,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 30.2729947,
+        "lon": 56.9492708,
+        "heading": 158.44,
+        "osmWayID": 628038341
+      }
+    ],
+    "KNO": [
+      {
+        "id": "05/23",
+        "lengthM": 3750,
+        "widthM": 60,
+        "surface": "asphalt/concrete",
+        "lat": 3.6378442,
+        "lon": 98.8705437,
+        "heading": 44.77,
+        "osmWayID": 169497132
+      }
+    ],
+    "KQT": [
+      {
+        "id": "17/35",
+        "lengthM": 2285,
+        "widthM": 40,
+        "surface": "沥青",
+        "lat": 37.8673507,
+        "lon": 68.8643397,
+        "heading": 170.01,
+        "osmWayID": 24988179
+      }
+    ],
+    "KZO": [
+      {
+        "id": "05/23",
+        "lengthM": 2700,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 44.7063498,
+        "lon": 65.5907502,
+        "heading": 61.28,
+        "osmWayID": 97209497
+      }
+    ],
+    "LYP": [
+      {
+        "id": "03L/21R",
+        "lengthM": 2743,
+        "widthM": 30,
+        "surface": "混凝土",
+        "lat": 31.3660456,
+        "lon": 72.9950029,
+        "heading": 36.05,
+        "osmWayID": 73077271
+      },
+      {
+        "id": "03R/21L",
+        "lengthM": 2842,
+        "widthM": 46,
+        "surface": "沥青",
+        "heading": 36.0,
+        "lat": 31.365274,
+        "lon": 72.995548
+      }
+    ],
+    "MCZ": [
+      {
+        "id": "12/30",
+        "lengthM": 2602,
+        "widthM": 45,
+        "surface": "沥青",
+        "heading": 100.77,
+        "lat": -9.5108272,
+        "lon": -35.7916425,
+        "osmWayID": 22732818
+      }
+    ],
+    "MGQ": [
+      {
+        "id": "05/23",
+        "lengthM": 3184,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 2.0139879,
+        "lon": 45.3040242,
+        "heading": 50.13,
+        "osmWayID": 673848803
+      }
+    ],
+    "MNI": [
+      {
+        "id": "10/28",
+        "lengthM": 600,
+        "surface": "沥青",
+        "lat": 16.7913284,
+        "lon": -62.1933983,
+        "heading": 89.65,
+        "osmWayID": 68436823,
+        "widthM": 18
+      }
+    ],
+    "NBJ": [
+      {
+        "id": "06L/24R",
+        "lengthM": 3800,
+        "widthM": 60,
+        "surface": "沥青",
+        "lat": -9.0467469,
+        "lon": 13.4888469,
+        "heading": 53.05,
+        "osmWayID": 365402751
+      },
+      {
+        "id": "06R/24L",
+        "lengthM": 4000,
+        "widthM": 60,
+        "surface": "多孔沥青",
+        "lat": -9.059952,
+        "lon": 13.5044594,
+        "heading": 53.02,
+        "osmWayID": 195543460
+      }
+    ],
+    "NLA": [
+      {
+        "id": "09/27",
+        "lengthM": 3500,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": -12.9618089,
+        "lon": 28.5160653,
+        "heading": 89.61,
+        "osmWayID": 930691084
+      }
+    ],
+    "NVT": [
+      {
+        "id": "07/25",
+        "lengthM": 1701,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": -26.8794239,
+        "lon": -48.6509732,
+        "heading": 55.63,
+        "osmWayID": 25101978
+      }
+    ],
+    "OCS": [
+      {
+        "id": "01/19",
+        "lengthM": 3115,
+        "surface": "混凝土",
+        "lat": 0.912166,
+        "lon": 9.330355,
+        "heading": 0.81,
+        "osmWayID": 499471302,
+        "widthM": 42
+      }
+    ],
+    "OEC": [
+      {
+        "id": "09/27",
+        "lengthM": 2200,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": -9.1983308,
+        "lon": 124.3381225,
+        "heading": 86.83,
+        "osmWayID": 658016756
+      }
+    ],
+    "OHS": [
+      {
+        "id": "15/33",
+        "lengthM": 4015,
+        "widthM": 59,
+        "surface": "沥青",
+        "lat": 24.3860867,
+        "lon": 56.6255977,
+        "heading": 154.98,
+        "osmWayID": 288801969
+      }
+    ],
+    "ORN": [
+      {
+        "id": "07L/25R",
+        "lengthM": 3600,
+        "widthM": 45,
+        "surface": "沥青",
+        "heading": 67.0,
+        "lat": 35.622793,
+        "lon": -0.62411
+      },
+      {
+        "id": "07R/25L",
+        "lengthM": 3000,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 35.6193615,
+        "lon": -0.6255635,
+        "heading": 67.17,
+        "osmWayID": 84205772
+      }
+    ],
+    "PHH": [
+      {
+        "id": "12/30",
+        "lengthM": 2500,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 28.1841356,
+        "lon": 84.0140634,
+        "heading": 115.59,
+        "osmWayID": 423103139
+      }
+    ],
+    "PIE": [
+      {
+        "id": "04/22",
+        "lengthM": 1829,
+        "widthM": 46,
+        "surface": "沥青",
+        "heading": 40.0,
+        "lat": 27.906651,
+        "lon": -82.682899
+      },
+      {
+        "id": "18/36",
+        "lengthM": 2966,
+        "widthM": 46,
+        "surface": "混凝土",
+        "heading": 171.34,
+        "lat": 27.9114605,
+        "lon": -82.6886506,
+        "osmWayID": 1517272401,
+        "osmWayIDs": [
+          1517272401,
+          624126461
+        ]
+      }
+    ],
+    "PVH": [
+      {
+        "id": "1/19",
+        "lengthM": 2400,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": -8.7090446,
+        "lon": -63.9023162,
+        "heading": 356.6,
+        "osmWayID": 55356808
+      }
+    ],
+    "RBR": [
+      {
+        "id": "07/25",
+        "lengthM": 2158,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": -9.8690633,
+        "lon": -67.8939388,
+        "heading": 56.96,
+        "osmWayID": 799559603
+      }
+    ],
+    "REC": [
+      {
+        "id": "18/36",
+        "lengthM": 3007,
+        "widthM": 45,
+        "surface": "沥青",
+        "heading": 161.91,
+        "lat": -8.1265001,
+        "lon": -34.9231511,
+        "osmWayID": 22732877
+      }
+    ],
+    "RMO": [
+      {
+        "id": "08/26",
+        "lengthM": 3590,
+        "widthM": 45,
+        "surface": "混凝土",
+        "heading": 88.0,
+        "lat": 46.927799,
+        "lon": 28.93095
+      },
+      {
+        "id": "09/27",
+        "lengthM": 2383,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 46.9313886,
+        "lon": 28.9356955,
+        "heading": 97.08,
+        "osmWayID": 15085748
+      }
+    ],
+    "RSI": [
+      {
+        "id": "15L/33R",
+        "lengthM": 3700,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 25.6282099,
+        "lon": 37.0888257,
+        "heading": 149.0,
+        "osmWayID": 1175996688
+      }
+    ],
+    "RZE": [
+      {
+        "id": "08L/26R",
+        "lengthM": 746,
+        "widthM": 50,
+        "surface": "草地",
+        "lat": 50.1051562,
+        "lon": 22.0481493,
+        "heading": 89.57,
+        "osmWayID": 118415910
+      },
+      {
+        "id": "08R/26L",
+        "lengthM": 900,
+        "widthM": 30,
+        "surface": "CONC/ASPH",
+        "lat": 50.1041723,
+        "lon": 22.0470533,
+        "heading": 89.6,
+        "osmWayID": 118415833
+      },
+      {
+        "id": "09/27",
+        "lengthM": 3200,
+        "widthM": 45,
+        "surface": "混凝土",
+        "heading": 91.0,
+        "lat": 50.1099,
+        "lon": 22.0239
+      },
+      {
+        "id": "09ES/27ES",
+        "lengthM": 2085,
+        "widthM": 100,
+        "surface": "GRS Emergency Strip",
+        "heading": 81.0,
+        "lat": 50.105,
+        "lon": 22.048301
+      }
+    ],
+    "SAI": [
+      {
+        "id": "05/23",
+        "lengthM": 3605,
+        "widthM": 60,
+        "surface": "混凝土",
+        "lat": 13.3692661,
+        "lon": 104.2231755,
+        "heading": 47.66,
+        "osmWayID": 1372212241
+      }
+    ],
+    "SAW": [
+      {
+        "id": "06L/24R",
+        "lengthM": 3000,
+        "widthM": 45,
+        "surface": "混凝土",
+        "heading": 64.0,
+        "lat": 40.89855,
+        "lon": 29.309201
+      },
+      {
+        "id": "06R/24L",
+        "lengthM": 3540,
+        "widthM": 60,
+        "surface": "混凝土",
+        "lat": 40.8918025,
+        "lon": 29.3214907,
+        "heading": 64.04,
+        "osmWayID": 1431388364,
+        "osmWayIDs": [
+          1431388364,
+          1012600097
+        ]
+      }
+    ],
+    "SCR": [
+      {
+        "id": "15/33",
+        "lengthM": 2500,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 61.1647533,
+        "lon": 12.8340382,
+        "heading": 146.62,
+        "osmWayID": 217520958
+      }
+    ],
+    "SHO": [
+      {
+        "id": "02/20",
+        "lengthM": 3600,
+        "widthM": 60,
+        "surface": "沥青",
+        "lat": -26.3589483,
+        "lon": 31.7171423,
+        "heading": 359.66,
+        "osmWayID": 784124206
+      }
+    ],
+    "SKT": [
+      {
+        "id": "22L/04R",
+        "lengthM": 3600,
+        "widthM": 46,
+        "surface": "沥青",
+        "lat": 32.5357456,
+        "lon": 74.3637951,
+        "heading": 223.04,
+        "osmWayID": 195437412
+      }
+    ],
+    "SLZ": [
+      {
+        "id": "06/24",
+        "lengthM": 2386,
+        "widthM": 45,
+        "surface": "沥青",
+        "heading": 38.94,
+        "lat": -2.5884602,
+        "lon": -44.2365492,
+        "osmWayID": 22732773
+      },
+      {
+        "id": "09/27",
+        "lengthM": 1464,
+        "widthM": 45,
+        "surface": "沥青",
+        "heading": 69.91,
+        "lat": -2.5863175,
+        "lon": -44.23608,
+        "osmWayID": 22732774
+      }
+    ],
+    "SRE": [
+      {
+        "id": "18/36",
+        "lengthM": 3600,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": -19.2388013,
+        "lon": -65.1490671,
+        "heading": 169.0,
+        "osmWayID": 724465184
+      }
+    ],
+    "SSA": [
+      {
+        "id": "10/28",
+        "lengthM": 3005,
+        "widthM": 45,
+        "surface": "沥青",
+        "heading": 78.35,
+        "lat": -12.908563,
+        "lon": -38.3225534,
+        "osmWayID": 12331758
+      },
+      {
+        "id": "17/35",
+        "lengthM": 1520,
+        "widthM": 45,
+        "surface": "沥青",
+        "heading": 143.93,
+        "lat": -12.9133261,
+        "lon": -38.3396067,
+        "osmWayID": 12331757
+      }
+    ],
+    "SVD": [
+      {
+        "id": "04/22",
+        "lengthM": 2743,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 13.1587813,
+        "lon": -61.1492078,
+        "heading": 20.79,
+        "osmWayID": 384122852
+      }
+    ],
+    "TAG": [
+      {
+        "id": "03/21",
+        "lengthM": 2500,
+        "surface": "沥青",
+        "lat": 9.5739246,
+        "lon": 123.7706651,
+        "heading": 30.48,
+        "osmWayID": 659267033,
+        "widthM": 45
+      }
+    ],
+    "TQO": [
+      {
+        "id": "12/30",
+        "lengthM": 3700,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 20.1725194,
+        "lon": -87.6609386,
+        "heading": 119.92,
+        "osmWayID": 1154369885
+      }
+    ],
+    "TTU": [
+      {
+        "id": "07/25",
+        "lengthM": 3287,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": 35.5959277,
+        "lon": -5.3119755,
+        "heading": 64.35,
+        "osmWayID": 1180649398
+      }
+    ],
+    "TUK": [
+      {
+        "id": "08L/26R",
+        "lengthM": 1829,
+        "widthM": 30,
+        "surface": "沥青",
+        "heading": 83.0,
+        "lat": 25.9864,
+        "lon": 63.030199
+      },
+      {
+        "id": "08R/26L",
+        "lengthM": 2750,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": 25.9842232,
+        "lon": 63.0291214,
+        "heading": 83.04,
+        "osmWayID": 608834661
+      }
+    ],
+    "ULH": [
+      {
+        "id": "12/30",
+        "lengthM": 3050,
+        "widthM": 50,
+        "surface": "沥青",
+        "lat": 26.483007,
+        "lon": 38.1187439,
+        "heading": 119.67,
+        "osmWayID": 232975415
+      }
+    ],
+    "UYU": [
+      {
+        "id": "13/31",
+        "lengthM": 4000,
+        "widthM": 45,
+        "surface": "混凝土",
+        "lat": -20.441257,
+        "lon": -66.8573613,
+        "heading": 121.09,
+        "osmWayID": 384212941
+      }
+    ],
+    "VIX": [
+      {
+        "id": "02/20",
+        "lengthM": 2058,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": -20.2569012,
+        "lon": -40.2798311,
+        "heading": 352.08,
+        "osmWayID": 52113511
+      },
+      {
+        "id": "06/24",
+        "lengthM": 1750,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": -20.2576744,
+        "lon": -40.2866193,
+        "heading": 31.61,
+        "osmWayID": 51556839
+      }
+    ],
+    "YIA": [
+      {
+        "id": "11/29",
+        "lengthM": 3250,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": -7.9052836,
+        "lon": 110.0572343,
+        "heading": 110.16,
+        "osmWayID": 635429008
+      }
+    ],
+    "ZCO": [
+      {
+        "id": "01/19",
+        "lengthM": 2440,
+        "widthM": 45,
+        "surface": "沥青",
+        "lat": -38.925909,
+        "lon": -72.651596,
+        "heading": 17.12,
+        "osmWayID": 295320272
+      }
+    ],
+    "ZIA": [
+      {
+        "id": "12/30",
+        "lengthM": 4600,
+        "widthM": 70,
+        "surface": "混凝土",
+        "lat": 55.5502037,
+        "lon": 38.1550684,
+        "heading": 131.63,
+        "osmWayID": 28240269
+      }
+    ]
+  }
+}

@@ -38,8 +38,8 @@ final class FlightAirfieldScenery {
             // Use the catalogue footprints directly. Combine materials across buildings for moving-camera use.
             for feature in plan.features {
                 let source = feature.source
-                guard source.kind != .boundary, !BlenderResources.duplicate(feature.id, at: airport.iata) else { continue }
-                if let shell = BlenderResources.terminal(feature, airport: airport.iata, metersPerUnit: 1, elevation: 0) {
+                guard source.kind != .boundary else { continue }
+                if let shell = BlenderResources.terminal(feature, airport: airport.id, metersPerUnit: 1, elevation: 0) {
                     let middle = feature.bounds.center * unit
                     shell.position.x = middle.x
                     shell.position.z = middle.y
@@ -75,7 +75,7 @@ final class FlightAirfieldScenery {
                     AirfieldConstruction.taxiway(points, width: width, batch: batch)
                 }
             }
-            if hasStructures { structureNote = " · 建筑轮廓重建" }
+            if hasStructures { structureNote = " · " + (AirportSiteCatalog.terminalNote(airport.id) ?? "建筑轮廓重建") }
             if plan.hasOpenStreetMapData { structureNote += " · © OpenStreetMap" }
             if plan.hasOvertureData { structureNote += " · Overture" }
         }

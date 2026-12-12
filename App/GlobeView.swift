@@ -92,16 +92,18 @@ private enum GlobeAirportCategory {
             self = .heliport
             return
         }
+        // Some public passenger airports have a second, non-civil name after a slash.
+        let primaryName = String(airport.name.prefix { $0 != "/" })
         let militaryFacility = [
             "air force base", "air force station", "air base", "naval air station", "naval air facility",
             "military airfield", "military airport", "military city", "aeropuerto militar", "base aérea", "空军基地", "军用机场"
-        ].contains(where: airport.name.localizedCaseInsensitiveContains)
+        ].contains(where: primaryName.localizedCaseInsensitiveContains)
             || airport.name.hasPrefix("RAF ")
         let isPublic = airport.publicAccess?.contains("非公众使用") != true
         let isPreparing = airport.operatingStatus?.contains("筹备") == true
         let hasCivilTransport = airport.civilUse == "运输机场"
             || (airport.civilUse != "通用机场" && airport.scheduledService == true)
-        self = isPublic && !militaryFacility && !isPreparing && hasCivilTransport ? .transport : .other
+        self = isPublic && (!militaryFacility || airport.civilUse == "运输机场") && !isPreparing && hasCivilTransport ? .transport : .other
     }
 
     var symbol: String {

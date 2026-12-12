@@ -1,0 +1,194 @@
+{
+  "updatedAt": "2026-12-12",
+  "airports": [
+    {
+      "id": "CMJ",
+      "iata": "CMJ",
+      "icao": "RCCM",
+      "name": "Qimei Airport",
+      "city": "Qimei",
+      "country": "中国台湾",
+      "countryCode": "TW",
+      "type": "small_airport",
+      "lat": 23.213127,
+      "lon": 119.417539,
+      "elevationFt": 63,
+      "localizedName": "七美机场",
+      "localizedCity": "七美",
+      "localizedNameAliases": [
+        "七美機場"
+      ],
+      "localizedNameSource": "当地民航主管部门",
+      "civilUse": "运输机场",
+      "scheduledService": true,
+      "sources": [
+        {
+          "title": "当地民航主管部门 · 航空站分布",
+          "url": "https://www.caa.gov.tw/Article.aspx?a=982&lang=1"
+        },
+        {
+          "title": "OurAirports 开放机场及跑道数据",
+          "url": "https://ourairports.com/airports/RCCM/"
+        },
+        {
+          "title": "七美机场跑道 · © OpenStreetMap contributors · ODbL-1.0",
+          "url": "https://www.openstreetmap.org/way/171006073"
+        },
+        {
+          "title": "OpenStreetMap 数据许可",
+          "url": "https://www.openstreetmap.org/copyright"
+        },
+        {
+          "title": "七美机场 · 定期航班",
+          "url": "https://www.mkport.gov.tw/Qimei/Schedule/FixFlight.aspx"
+        }
+      ],
+      "runways": [
+        {
+          "id": "02/20",
+          "lengthM": 783,
+          "widthM": 23,
+          "heading": 18.92,
+          "lat": 23.213113,
+          "lon": 119.4175743,
+          "osmWayID": 171006073,
+          "surface": "铺装道面"
+        }
+      ]
+    },
+    {
+      "id": "GNI",
+      "iata": "GNI",
+      "icao": "RCGI",
+      "name": "Lüdao Airport",
+      "city": "Lüdao",
+      "country": "中国台湾",
+      "countryCode": "TW",
+      "type": "small_airport",
+      "lat": 22.673901,
+      "lon": 121.466003,
+      "elevationFt": 28,
+      "localizedName": "绿岛机场",
+      "localizedCity": "绿岛",
+      "localizedNameAliases": [
+        "綠島機場"
+      ],
+      "localizedNameSource": "当地民航主管部门",
+      "civilUse": "运输机场",
+      "scheduledService": true,
+      "sources": [
+        {
+          "title": "当地民航主管部门 · 航空站分布",
+          "url": "https://www.caa.gov.tw/Article.aspx?a=982&lang=1"
+        },
+        {
+          "title": "OurAirports 开放机场及跑道数据",
+          "url": "https://ourairports.com/airports/RCGI/"
+        },
+        {
+          "title": "绿岛机场 · 定期航班",
+          "url": "https://www.tta.gov.tw/Green/flight/period"
+        }
+      ],
+      "runways": [
+        {
+          "id": "17/35",
+          "lengthM": 992,
+          "widthM": 23,
+          "surface": "沥青",
+          "heading": 164.4,
+          "lat": 22.6738501,
+          "lon": 121.4664993
+        }
+      ]
+    },
+    {
+      "id": "HCN",
+      "iata": "HCN",
+      "icao": "RCKW",
+      "name": "Hengchun Airport",
+      "city": "Hengchun",
+      "country": "中国台湾",
+      "countryCode": "TW",
+      "type": "medium_airport",
+      "lat": 22.0411,
+      "lon": 120.730003,
+      "elevationFt": 46,
+      "localizedName": "恒春机场",
+      "localizedCity": "恒春",
+      "localizedNameAliases": [
+        "恆春機場"
+      ],
+      "localizedNameSource": "当地民航主管部门",
+      "civilUse": "运输机场",
+      "scheduledService": false,
+      "sources": [
+        {
+          "title": "当地民航主管部门 · 航空站分布",
+          "url": "https://www.caa.gov.tw/Article.aspx?a=982&lang=1"
+        },
+        {
+          "title": "OurAirports 开放机场及跑道数据",
+          "url": "https://ourairports.com/airports/RCKW/"
+        }
+      ],
+      "runways": [
+        {
+          "id": "14/32",
+          "lengthM": 1700,
+          "widthM": 30,
+          "surface": "混凝土",
+          "heading": 139.0,
+          "lat": 22.04105,
+          "lon": 120.7304993
+        }
+      ]
+    },
+    {
+      "id": "WOT",
+      "iata": "WOT",
+      "icao": "RCWA",
+      "name": "Wang'an Airport",
+      "city": "Wang'an",
+      "country": "中国台湾",
+      "countryCode": "TW",
+      "type": "small_airport",
+      "lat": 23.369108,
+      "lon": 119.503598,
+      "elevationFt": 115,
+      "localizedName": "望安机场",
+      "localizedCity": "望安",
+      "localizedNameAliases": [
+        "望安機場"
+      ],
+      "localizedNameSource": "当地民航主管部门",
+      "civilUse": "运输机场",
+      "scheduledService": true,
+      "sources": [
+        {
+          "title": "当地民航主管部门 · 航空站分布",
+          "url": "https://www.caa.gov.tw/Article.aspx?a=982&lang=1"
+        },
+        {
+          "title": "OurAirports 开放机场及跑道数据",
+          "url": "https://ourairports.com/airports/RCWA/"
+        },
+        {
+          "title": "望安机场 · 定期航班",
+          "url": "https://www.mkport.gov.tw/wangan/schedule/fixflight.aspx"
+        }
+      ],
+      "runways": [
+        {
+          "id": "02/20",
+          "lengthM": 930,
+          "widthM": 23,
+          "surface": "混凝土",
+          "heading": 20.9,
+          "lat": 23.3691998,
+          "lon": 119.5034981
+        }
+      ]
+    }
+  ]
+}

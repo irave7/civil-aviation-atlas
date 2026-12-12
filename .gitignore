@@ -33,3 +33,10 @@ xcuserdata/
 !/Build/render-icon.swift
 !/Build/verify-device-product.sh
 !/Build/ReleaseIdentity.plist
+
+!/Build/Catalogs/
+!/Build/airport-coverage.py
+!/Build/blender-batch-airports.py
+!/Build/illustrate-terminals.py
+!/Build/package-blender.py
+!/Build/check-blender.sh

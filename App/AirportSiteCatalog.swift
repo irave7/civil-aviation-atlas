@@ -28,6 +28,34 @@ struct AirportSiteCatalog: Decodable {
     private static let terrainCatalog = load(AirportTerrainCatalog.self, named: "airport-site-terrain")
     private static let buildingCatalog = load(Self.self, named: "airport-building-layouts")
 
+    private struct TerminalLayer: Decodable {
+        let airports: [String: [AirportSiteFeature]]
+        let replaceIDs, duplicates: [String: [String]]
+        let kinds: [String: String]
+    }
+    private static let terminalLayer = load(TerminalLayer.self, named: "BlenderSite-Layout")
+    private static let runwayAdditions = load(AirportRunwaySupplement.self, named: "BlenderSite-Runways")
+
+    static func terminalKind(_ id: String) -> String? { terminalLayer?.kinds[id] }
+
+    static func terminalNote(_ id: String) -> String? {
+        switch terminalKind(id) {
+        case "illustrative": "航站楼布局示意"
+        case "inferred": "航站楼用途推定"
+        default: nil
+        }
+    }
+
+    private static func layers(_ id: String) -> (original: [AirportSiteFeature], added: [AirportSiteFeature]) {
+        let skip = Set(terminalLayer?.replaceIDs[id] ?? [])
+        let duplicates = Set(terminalLayer?.duplicates[id] ?? [])
+        let original = (bundled?.airports[id] ?? []).filter { !skip.contains($0.id) }
+        let added = (buildingCatalog?.airports[id] ?? []).filter { !skip.contains($0.id) }
+        let supplemental = terminalLayer?.airports[id] ?? []
+        return (original.filter { !duplicates.contains($0.id) },
+                (added + supplemental).filter { !duplicates.contains($0.id) })
+    }
+
     private static func load<T: Decodable>(_ type: T.Type, named name: String) -> T? {
         resource(named: name).flatMap { (try? Data(contentsOf: $0)).flatMap { try? JSONDecoder().decode(type, from: $0) } }
     }
@@ -46,7 +74,8 @@ struct AirportSiteCatalog: Decodable {
         func modeled(_ feature: AirportSiteFeature) -> Bool {
             feature.kind.isBuilding && (feature.area ? feature.points.count >= 3 : feature.kind == .tower)
         }
-        return bundled?.airports[airport.id]?.contains(where: modeled) == true
+        return terminalKind(airport.id) != nil
+            || bundled?.airports[airport.id]?.contains(where: modeled) == true
             || buildingCatalog?.airports[airport.id]?.contains(where: modeled) == true
     }
 
@@ -54,19 +83,20 @@ struct AirportSiteCatalog: Decodable {
         func isPavement(_ feature: AirportSiteFeature) -> Bool {
             feature.kind == .taxiway || feature.kind == .apron
         }
-        return bundled?.airports[airport.id]?.contains(where: isPavement) == true
+        return terminalLayer?.airports[airport.id]?.contains(where: isPavement) == true
+            || bundled?.airports[airport.id]?.contains(where: isPavement) == true
             || buildingCatalog?.airports[airport.id]?.contains(where: isPavement) == true
     }
 
     static func taxiwayCenterlines(for airport: Airport) -> [AirportSiteFeature] {
-        (bundled?.airports[airport.id] ?? []).filter { $0.kind == .taxiway && !$0.area }
+        let (original, additional) = layers(airport.id)
+        return (original + additional).filter { $0.kind == .taxiway && !$0.area }
     }
 
     static func modelDataSources(for airport: Airport) -> [AtlasSource] {
-        let original = bundled?.airports[airport.id] ?? []
-        let additional = buildingCatalog?.airports[airport.id] ?? []
+        let (original, additional) = layers(airport.id)
         var sources: [AtlasSource] = []
-        if !original.isEmpty || usesSupplementalRunways(for: airport) || additional.contains(where: { $0.provenance != "overture" }) {
+        if !original.isEmpty || usesSupplementalRunways(for: airport) || additional.contains(where: { $0.provenance != "overture" && $0.provenance != "illustrative" }) {
             sources.append(source)
         }
         if additional.contains(where: { $0.provenance == "overture" }) {
@@ -79,7 +109,7 @@ struct AirportSiteCatalog: Decodable {
         guard let buildingCatalog else { return [] }
         let features = buildingCatalog.airports.values.lazy.joined()
         var sources: [AtlasSource] = []
-        if features.contains(where: { $0.provenance != "overture" }) { sources.append(source) }
+        if features.contains(where: { $0.provenance != "overture" && $0.provenance != "illustrative" }) { sources.append(source) }
         if features.contains(where: { $0.provenance == "overture" }) {
             sources.append(overtureSource)
             sources.append(eastAsiaBuildingsSource)
@@ -111,19 +141,19 @@ struct AirportSiteCatalog: Decodable {
     }
 
     static func runwayRecords(for airport: Airport) -> [Runway] {
+        if let updates = runwayAdditions?.airports[airport.id], updates.contains(where: validRunway) { return updates }
         let records = airport.runways ?? []
         if records.contains(where: validRunway) { return records }
         return runwaySupplement?.airports[airport.id] ?? records
     }
 
     static func usesSupplementalRunways(for airport: Airport) -> Bool {
-        !(airport.runways ?? []).contains(where: validRunway)
-            && runwaySupplement?.airports[airport.id]?.contains(where: validRunway) == true
+        runwayAdditions?.airports[airport.id]?.contains(where: validRunway) == true ||
+            (!(airport.runways ?? []).contains(where: validRunway) && runwayRecords(for: airport).contains(where: validRunway))
     }
 
     static func plan(for airport: Airport) -> AirportSitePlan {
-        let original = bundled?.airports[airport.id] ?? []
-        let additional = buildingCatalog?.airports[airport.id] ?? []
+        let (original, additional) = layers(airport.id)
         let features = original + additional
         let strips = runways(for: airport)
         return AirportSitePlan(
@@ -141,7 +171,7 @@ struct AirportSiteCatalog: Decodable {
                 return AirportSitePlan.Feature(source: feature, points: points)
             },
             runways: strips,
-            hasOpenStreetMapData: !original.isEmpty || additional.contains { $0.provenance != "overture" },
+            hasOpenStreetMapData: !original.isEmpty || additional.contains { $0.provenance != "overture" && $0.provenance != "illustrative" },
             hasOvertureData: additional.contains { $0.provenance == "overture" }
         )
     }

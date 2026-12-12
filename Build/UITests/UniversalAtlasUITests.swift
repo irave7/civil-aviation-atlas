@@ -117,6 +117,80 @@ final class UniversalAtlasUITests: XCTestCase {
     }
 
     #if !MAINLAND_DISTRIBUTION
+    func testExpandedFleet() {
+        let app = XCUIApplication()
+        for id in ["a380-800", "b747-8i", "b787-9"] {
+            app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN", "-atlas.qa.aircraft", id]
+            app.launch()
+            XCUIDevice.shared.orientation = .portrait
+            let viewport = control("model-viewport", in: app)
+            XCTAssertTrue(viewport.waitForExistence(timeout: 25))
+            if app.buttons["aircraft-model-options"].exists { tap("aircraft-model-options", in: app) }
+            tap("aircraft-blender-toggle", in: app)
+            XCTAssertTrue(viewport.waitForExistence(timeout: 25))
+            XCTAssertFalse(app.alerts.firstMatch.exists)
+            attachScreenshot(XCUIScreen.main.screenshot(), named: "\(id) · 外观")
+            tap("model-mode-内部", in: app, allowsCenterTap: true)
+            waitForMode("内部", in: app)
+            tap("model-interior-view", in: app, allowsCenterTap: true)
+            attachScreenshot(XCUIScreen.main.screenshot(), named: "\(id) · 主舱")
+            if id != "b787-9" {
+                tap("model-switch-deck", in: app, allowsCenterTap: true)
+                XCUIDevice.shared.orientation = .landscapeLeft
+                XCTAssertTrue(control("model-switch-deck", in: app).waitForExistence(timeout: 10))
+                attachScreenshot(XCUIScreen.main.screenshot(), named: "\(id) · 上层")
+                tap("model-switch-deck", in: app, allowsCenterTap: true)
+            }
+            tap("model-mode-拆分", in: app, allowsCenterTap: true)
+            waitForMode("拆分", in: app)
+            attachScreenshot(XCUIScreen.main.screenshot(), named: "\(id) · 拆分")
+            app.terminate()
+        }
+    }
+
+    func testExpandedTerminals() {
+        checkTerminals(["FOC", "LHR", "ZWLT", "PEK", "HKG"])
+    }
+
+    func testHallCloseUp() {
+        checkTerminals(UIDevice.current.userInterfaceIdiom == .pad ? ["PEK", "LHR"] : ["ZWLT", "FOC"])
+    }
+
+    private func checkTerminals(_ codes: [String]) {
+        let app = XCUIApplication()
+        for code in codes {
+            app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN", "-atlas.qa.airport", code]
+            app.launch()
+            XCUIDevice.shared.orientation = .portrait
+            let viewport = control("model-viewport", in: app)
+            XCTAssertTrue(viewport.waitForExistence(timeout: 30))
+            if code == "HKG" {
+                tap("hkg-model-toggle", in: app, allowsCenterTap: true)
+                XCTAssertTrue(viewport.waitForExistence(timeout: 30))
+            }
+            tap("model-parts", in: app, allowsCenterTap: true)
+            tap("part-site-terminals", in: app, allowsCenterTap: true)
+            if code == "ZWLT" {
+                let terminal = "part-site-terminals-illustrative-ZWLT"
+                tap(terminal, in: app, allowsCenterTap: true)
+                tap(terminal + "-Roof", in: app, allowsCenterTap: true)
+                XCTAssertTrue(control(terminal + "-Roof", in: app).isSelected)
+                tap(terminal, in: app, allowsCenterTap: true)
+            }
+            if control("model-parts-sheet-done", in: app).exists { tap("model-parts-sheet-done", in: app) }
+            attachScreenshot(XCUIScreen.main.screenshot(), named: "\(code) · 航站楼")
+            tap("model-mode-内部", in: app, allowsCenterTap: true)
+            waitForMode("内部", in: app)
+            tap("model-interior-view", in: app, allowsCenterTap: true)
+            XCUIDevice.shared.orientation = .landscapeLeft
+            XCTAssertTrue(viewport.waitForExistence(timeout: 20))
+            attachScreenshot(XCUIScreen.main.screenshot(), named: "\(code) · 候机区")
+            tap("model-mode-拆分", in: app, allowsCenterTap: true)
+            waitForMode("拆分", in: app)
+            app.terminate()
+        }
+    }
+
     func testBlenderModels() {
         let app = XCUIApplication()
         let locale = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]

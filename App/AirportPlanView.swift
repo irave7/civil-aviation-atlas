@@ -161,6 +161,9 @@ struct AirportPlanView: View {
                 ScrollView(.horizontal) { layerControls }
                     .scrollIndicators(.hidden)
             }
+            if let note = AirportSiteCatalog.terminalNote(airport.id) {
+                Label(note, systemImage: "info.circle").foregroundStyle(.orange)
+            }
             HStack(spacing: 7) {
                 if plan.hasOpenStreetMapData || AirportSiteCatalog.usesSupplementalRunways(for: airport) {
                     Link(AirportSiteCatalog.source.title, destination: URL(string: AirportSiteCatalog.source.url)!)

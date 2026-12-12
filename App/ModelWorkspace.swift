@@ -51,6 +51,7 @@ struct ModelWorkspace: View {
     @State private var controlFrames: [CGRect] = []
     @State private var measuring = false
     @State private var inspectingInterior = false
+    @State private var onUpperDeck = false
     @State private var measurePoints: [SIMD3<Float>] = []
     @State private var separation = ModelWorkspace.defaultSeparation
     @State private var transparency = 0.28
@@ -94,7 +95,7 @@ struct ModelWorkspace: View {
         return ModelMode.allCases.filter { option in
             switch option {
             case .exterior: true
-            case .inside: scope.contains { $0.interior != nil }
+            case .inside: scope.contains { $0.interior != nil || $0.interiorView != nil }
             case .xray: scope.contains { $0.shell != nil && $0.interior != nil }
             case .section: scope.contains { $0.section != nil }
             case .exploded: scope.contains { $0.id != activePart && $0.explodeOffset != .zero }
@@ -456,9 +457,18 @@ struct ModelWorkspace: View {
         return candidates.compactMap(\.interiorView).first
     }
 
+    private func enter(_ view: AtlasInteriorView) {
+        inspectingInterior = true
+        target = view.target
+        distance = clampedDistance(view.distance)
+        azimuth = view.azimuth
+        elevation = view.elevation
+    }
+
     private func leaveInterior() {
         guard inspectingInterior else { return }
         inspectingInterior = false
+        onUpperDeck = false
         azimuth = -0.53
         elevation = 0.56
         target = part?.focus ?? model.overviewTarget
@@ -468,16 +478,28 @@ struct ModelWorkspace: View {
     @ViewBuilder
     private var actions: some View {
         if mode == .inside, let view = interiorView, !measuring {
+            if inspectingInterior, let upper = scene.part(withID: "cabin-upper")?.interiorView,
+               let lower = scene.part(withID: "cabin")?.interiorView,
+               activePart == nil || activePart == "fuselage" {
+                Button {
+                    animateWorkspace {
+                        onUpperDeck.toggle()
+                        enter(onUpperDeck ? upper : lower)
+                    }
+                } label: {
+                    Label(onUpperDeck ? "前往主层客舱" : "前往上层客舱",
+                          systemImage: onUpperDeck ? "arrow.down.to.line" : "arrow.up.to.line")
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(palette.stageInk)
+                }
+                .buttonStyle(.glass)
+                .accessibilityIdentifier("model-switch-deck")
+                .reportsModelControlFrame()
+            }
             Button {
                 animateWorkspace {
                     if inspectingInterior { leaveInterior() }
-                    else {
-                        inspectingInterior = true
-                        target = view.target
-                        distance = clampedDistance(view.distance)
-                        azimuth = view.azimuth
-                        elevation = view.elevation
-                    }
+                    else { enter(view) }
                 }
             } label: {
                 Label(inspectingInterior ? "返回内部全景" : view.title, systemImage: inspectingInterior ? "arrow.up.left.and.arrow.down.right" : "figure.walk")
@@ -1180,6 +1202,14 @@ private final class ModelSceneController: ObservableObject {
     private var lastTransition: Int?
     private var animatedEntities: Set<ObjectIdentifier> = []
     private var hiddenAncestorGeometry: [Entity] = []
+    private var closeUpHall: AtlasPart?
+    private var cameraPoint: SIMD3<Float> = .zero
+
+    private func updateEnclosure() {
+        guard let hall = closeUpHall, let shell = hall.shell, let view = hall.interiorView else { return }
+        let enclosed = view.encloses(cameraPoint)
+        if shell.isEnabled != enclosed { shell.isEnabled = enclosed }
+    }
 
     init(model: AtlasModel, expandsSplitZoom: Bool) {
         self.model = model
@@ -1245,6 +1275,8 @@ private final class ModelSceneController: ObservableObject {
         let cameraPosition = point - screenUp * lift + direction * distance
         let pose = CameraPose(target: point, angle: angle, height: height, distance: distance, centerLift: centerLift)
         if lastPose != pose {
+            cameraPoint = cameraPosition
+            updateEnclosure()
             // Orbit around the focus so a reset across the model never takes a path through it.
             let rotation = simd_quatf(angle: angle, axis: [0, 1, 0]) * simd_quatf(angle: -height, axis: [1, 0, 0])
             let orbitTransform = Transform(scale: .one, rotation: rotation, translation: point)
@@ -1356,6 +1388,12 @@ private final class ModelSceneController: ObservableObject {
                 let transparent = (currentMode == .xray || currentMode == .exploded) && part.interior != nil
                 shell.components.set(OpacityComponent(opacity: transparent ? opacity : 1))
             }
+        }
+        if visibilityChanges {
+            closeUpHall = closeUp && mode == .inside ? (selected?.hierarchy ?? orderedParts).first {
+                $0.interiorView?.footprint.isEmpty == false
+            } : nil
+            updateEnclosure()
         }
     }
 

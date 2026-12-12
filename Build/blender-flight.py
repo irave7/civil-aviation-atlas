@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
 """Assemble two editable, time-compressed shots from a Blender aircraft and two airport models.
 
-Run blender-airport.py and blender-aircraft.py first. All linked collections are appended
-into a self-contained file. This is an educational animation, not a performance model.
+Run blender-airport.py and blender-aircraft.py first. By default the 1.8 aircraft
+directory contains the individual blend and JSON pairs; the airport directory holds
+Projects/*.blend and Reports/*.json. Older flat inputs also work. For example:
+
+python Build/blender-flight.py --aircraft a380-800 --departure PEK 01 --arrival LHR 09R --render
+
+All collections are appended into a self-contained educational demonstration.
+The timeline is compressed. Distances and timings are illustrative.
 """
 import argparse
 import json
@@ -16,7 +22,7 @@ import bpy
 from mathutils import Vector as V
 
 
-OUT = Path(__file__).resolve().parents[3] / 'outputs' / '民航图鉴-1.7-Blender'
+BASE = Path(__file__).resolve().parents[3] / 'outputs' / '民航图鉴-1.8-Blender'
 FPS = 24
 SECONDS = 18
 CUT = 1 + SECONDS * FPS
@@ -38,32 +44,147 @@ def append_scene(folder, name, asset):
     return group
 
 
+def aircraft_name(folder, requested):
+    path = folder/'aircraft-manifest.json'
+    if path.is_file():
+        for item in read(path):
+            if requested.casefold() in (item['id'].casefold(), item['model'].casefold()):
+                return item['model']
+    if (folder/(requested+'.blend')).is_file():
+        return requested
+    raise ValueError(f'Unknown aircraft {requested!r} in {folder}')
+
+
 def airfield(folder, code, strip_id, offset):
-    info = read(folder/(code+'.json'))
-    strip = next(r for r in info['runways'] if r['id']==strip_id)
+    info = read((folder/'Reports' if (folder/'Reports').is_dir() else folder)/(code+'.json'))
+    strip_id = strip_id.upper()
+    for strip in info['runways']:
+        endpoints = strip['id'].upper().split('/')
+        source = strip_id.split('/')[0]
+        if source in endpoints and ('/' not in strip_id or set(strip_id.split('/')) == set(endpoints)):
+            break
+    else:
+        strips = [r['id'] for r in info['runways']]
+        raise ValueError(f'Runway {strip_id!r} missing at {code}. Available: {strips}')
     anchor = bpy.data.objects.new(code+'_Origin',None)
     bpy.context.scene.collection.objects.link(anchor)
     anchor.location = offset
-    group = append_scene(folder,code,'AtlasAirport')
+    group = append_scene(folder/'Projects' if (folder/'Projects').is_dir() else folder,code,'AtlasAirport')
     for obj in group.all_objects:
         if obj.parent is None:
             obj.parent = anchor
-    d = V(strip['direction'])
-    return V(strip['center'])-d*(strip['length']/2)+offset,d,info['credits']
+        if obj.name.startswith(('Airport_Plinth','Aprons_Taxiways','Taxiway_Guidance')):
+            # Flatten the exploded map layers for runway-level photography.
+            obj.scale.z *= .25
+            obj.location.z *= .25
+    d = V(strip['direction']).normalized()
+    if source != endpoints[0]:
+        d.negate()
+    mid = V(strip['center'])
+    mid.z = strip.get('surface_z',mid.z)
+    return mid-d*(strip['length']/2)+offset,d,info['credits']
+
+
+def flight_rig(dimensions, root):
+    """Detach centre bogies from wing pivots in this animation only, keeping initial transforms."""
+    bpy.context.view_layer.update()
+    gears = ['NoseGear','MainGearL','MainGearR']
+    fans = ['RotorL','RotorR']
+    if dimensions.get('engineCount',2) == 4:
+        fans += ['RotorOuterL','RotorOuterR']
+    if dimensions.get('bodyAxles',0):
+        for side in 'LR':
+            name = 'BodyGear'+side
+            obj = bpy.data.objects[name]
+            before = obj.matrix_world.copy()
+            obj.parent = root
+            obj.matrix_world = before
+            gears.append(name)
+    bpy.context.view_layer.update()
+    # Resolve contact from actual wheel vertices. The aft pair touches first at flare.
+    contact = set()
+    for name in gears:
+        vertices = [obj.matrix_world @ v.co for obj in bpy.data.objects[name].children_recursive
+                    if obj.type == 'MESH' for v in obj.data.vertices]
+        low = min(v.z for v in vertices)
+        if abs(low+dimensions['ground']) > .003:
+            raise ValueError(f'{name} is not aligned to aircraft datum: {low}')
+        contact.update((round(v.x,5),round(v.z,5)) for v in vertices if v.z < low+.10)
+    return gears, fans, contact
+
+
+def control_surfaces():
+    """Deflect the successive stations along the actual swept, kinked hinge line."""
+    surfaces = []
+    for side in 'LR':
+        for stem,degrees in [('Flaps',31),('Spoilers',-39)]:
+            parent = bpy.data.objects[stem+side]
+            for obj in parent.children:
+                if obj.type != 'MESH':
+                    continue
+                obj.shape_key_add(name='Clean')
+                shape = obj.shape_key_add(name='Deploy')
+                front = {}
+                for point in shape.data:
+                    x,y,z = point.co
+                    front[y] = min(front.get(y,x),x)
+                angle = radians(degrees)
+                for point in shape.data:
+                    x,y,z = point.co
+                    chord = x-front[y]
+                    # Keep both skins of the leading seam stitched to the wing.
+                    point.co.x += chord*(cos(angle)-1)
+                    point.co.z -= chord*sin(angle)
+                surfaces.append((shape,stem,angle))
+    return surfaces
+
+
+def animate_rig(gears, fans, surfaces, arrival, t, gear, flaps, spoilers, frame):
+    for name in gears:
+        # Independent stow timing for nose, wing- and fuselage-mounted sets.
+        deployed = gear
+        if not arrival:
+            if name == 'NoseGear':
+                deployed = 1-smooth(t,13.03,15.10)
+            elif name.startswith('Body'):
+                deployed = 1-smooth(t,13.48,15.75)
+        swing = radians(77)*(1-deployed)
+        if name == 'NoseGear':
+            rotation = (0,swing,0)
+        elif name.startswith('Body'):
+            rotation = (0,-swing,0)
+        else:
+            rotation = (swing*(1 if name.endswith('L') else -1),0,0)
+        obj = bpy.data.objects[name]
+        key(obj,'rotation_euler',rotation,frame)
+        key(obj,'scale',(max(.001,deployed**.30),)*3,frame)
+    for shape,stem,angle in surfaces:
+        key(shape,'value',(flaps if stem=='Flaps' else -spoilers)/angle,frame)
+    for i,name in enumerate(fans):
+        # Display-rate fan animation, eased on spool-up and after landing.
+        spin = .71*t+.035*min(4,t)**2+.28*max(0,t-4)
+        if arrival:
+            spin = .68*t+.18*max(0,t-7)-.32*max(0,t-11)
+        key(bpy.data.objects[name],'rotation_euler',(spin*FPS*(1+i*.009),0,0),frame)
 
 
 def daylight(scene):
     scene.world = bpy.data.worlds.new('Soft haze')
-    scene.world.use_nodes = True
+    if not scene.world.node_tree:
+        scene.world.use_nodes = True
     tree = scene.world.node_tree
     coords = tree.nodes.new('ShaderNodeTexCoord')
     separate = tree.nodes.new('ShaderNodeSeparateXYZ')
     grad = tree.nodes.new('ShaderNodeValToRGB')
-    grad.color_ramp.elements[0].color = (.91,.95,1,1)
-    grad.color_ramp.elements[1].color = (.16,.38,.66,1)
-    grad.color_ramp.elements[1].position = .67
+    grad.color_ramp.elements[0].color = (.64,.82,1.05,1)
+    grad.color_ramp.elements[1].color = (.105,.34,.78,1)
+    grad.color_ramp.elements[1].position = .33
     tree.links.new(coords.outputs['Generated'],separate.inputs[0])
-    tree.links.new(separate.outputs['Z'],grad.inputs[0])
+    elevation = tree.nodes.new('ShaderNodeMath')
+    elevation.operation = 'MULTIPLY'
+    elevation.inputs[1].default_value = -1
+    tree.links.new(separate.outputs['Z'],elevation.inputs[0])
+    tree.links.new(elevation.outputs[0],grad.inputs[0])
     tree.links.new(grad.outputs[0],tree.nodes['Background'].inputs[0])
     tree.nodes['Background'].inputs[1].default_value = 1.0
     sun = bpy.data.lights.new('Daylight',type='SUN')
@@ -74,11 +195,12 @@ def daylight(scene):
     scene.collection.objects.link(light)
     light.rotation_euler = (radians(36),radians(21),radians(36))
     # Both sets use the same ground, safely below the pavement and local grass.
-    bpy.ops.mesh.primitive_plane_add(size=120000,location=(0,0,-.70))
+    bpy.ops.mesh.primitive_plane_add(size=120000,location=(0,0,-.19))
     plane = bpy.context.object
     plane.name = 'Background grass'
     mat = bpy.data.materials.new('Background grass')
-    mat.use_nodes = True
+    if not mat.node_tree:
+        mat.use_nodes = True
     mat.node_tree.nodes['Principled BSDF'].inputs[0].default_value = (.23,.31,.18,1)
     plane.data.materials.append(mat)
 
@@ -120,7 +242,7 @@ def pose(arrival,t):
     return travel,height,radians(pitch),radians(roll),gear,radians(flaps),radians(spoilers)
 
 
-def movie(scene, target):
+def movie(scene, target, fps):
     """Use the exact animated scene and camera. Keep the saved Cycles materials untouched."""
     scene.render.engine = 'BLENDER_WORKBENCH'
     scene.render.resolution_x,scene.render.resolution_y = 1280,720
@@ -136,19 +258,24 @@ def movie(scene, target):
     scene.display.render_aa = '8'
     scene.view_settings.view_transform = 'Standard'
     scene.view_settings.look = 'None'
-    scene.view_settings.exposure = .38
-    scene.world.color = (.39,.61,.80)
+    scene.view_settings.exposure = .82
+    scene.world.color = (.25,.42,.60)
     scene.display.light_direction = (.2,-.55,-.81)
     bpy.data.materials['Background grass'].diffuse_color = (.23,.31,.18,1)
     with tempfile.TemporaryDirectory(prefix='atlas-flight-') as frames:
+        scene.frame_step = FPS//fps
         scene.render.filepath = frames+'/'
         bpy.ops.render.render(animation=True)
-        subprocess.run(['ffmpeg','-loglevel','error','-y','-framerate',str(FPS),'-start_number','1',
-                        '-i',frames+'/%04d.jpg','-an','-c:v','libx264','-crf','17','-threads','2',
-                        '-pix_fmt','yuv420p','-movflags','+faststart',str(target)],check=True)
+        subprocess.run(['ffmpeg','-loglevel','error','-y','-framerate',str(fps),'-pattern_type','glob',
+                        '-i',frames+'/*.jpg','-an','-c:v','libx264','-crf','17','-threads','2',
+                        '-pix_fmt','yuv420p','-movflags','+faststart',
+                        '-metadata',f"title={scene['aircraft']} · {scene['flight']}",
+                        '-metadata',f"comment={scene['credits']}",str(target)],check=True)
 
 
-def shoot(folder, aircraft, models, render, video):
+def shoot(folder, aircraft_dir, airport_dir, aircraft, models, render, video, fps):
+    folder.mkdir(parents=True,exist_ok=True)
+    aircraft = aircraft_name(aircraft_dir,aircraft)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
     scene = bpy.context.scene
@@ -168,15 +295,22 @@ def shoot(folder, aircraft, models, render, video):
     scene.render.image_settings.file_format = 'PNG'
     scene.view_settings.view_transform = 'AgX'
     scene.view_settings.look = 'AgX - Medium High Contrast'
-    shots = [airfield(folder,code,strip,V((i*18000,0,0))) for i,(code,strip) in enumerate(models)]
+    shots = [airfield(airport_dir,code,strip,V((i*18000,0,0))) for i,(code,strip) in enumerate(models)]
     scene['credits'] = ' | '.join(dict.fromkeys(s[2] for s in shots))
     scene['description'] = 'Time-compressed demonstration with a hard cut from takeoff to approach.'
     scene['cut_frame'] = CUT
-    append_scene(folder,aircraft,'AtlasAircraft')
-    dimensions = read(folder/(aircraft+'.json'))
+    append_scene(aircraft_dir,aircraft,'AtlasAircraft')
+    dimensions = read(aircraft_dir/(aircraft+'.json'))
     root = bpy.data.objects['AtlasAircraft']
     ground = dimensions['ground']
-    main_x = dimensions['mainGearX']
+    gears, fans, contact = flight_rig(dimensions,root)
+    surfaces = control_surfaces()
+    scale = max(dimensions['length']/38.90, dimensions['span']/38.00)
+    scene['aircraft'] = aircraft
+    scene['flight'] = ' → '.join(f"{code} {strip.split('/')[0]}" for code,strip in models)
+    scene['rotors'] = ', '.join(fans)
+    scene['gear_groups'] = ', '.join(gears)
+    print(scene['flight'],scene['aircraft'],scene['rotors'],scene['gear_groups'],flush=True)
     daylight(scene)
     lens = bpy.data.cameras.new('Tracking')
     lens.clip_start = .20
@@ -185,8 +319,8 @@ def shoot(folder, aircraft, models, render, video):
     scene.collection.objects.link(camera)
     scene.camera = camera
     camera.rotation_mode = 'QUATERNION'
-    phases = [(1,'Roll'),(238,'Rotate'),(278,'Liftoff'),(319,'Gear up'),(CUT,'Final approach'),
-              (CUT+130,'Flare'),(CUT+168,'Main wheels'),(CUT+184,'Spoilers'),(CUT+214,'Rollout')]
+    phases = [(1,'起飞滑跑'),(238,'抬头'),(279,'离地'),(314,'收起落架'),(CUT,'最后进近'),
+              (CUT+130,'拉平'),(CUT+168,'主轮接地'),(CUT+181,'扰流板展开'),(CUT+214,'前轮接地')]
     for frame,title in phases:
         scene.timeline_markers.new(title,frame=frame)
     previous = None
@@ -196,34 +330,24 @@ def shoot(folder, aircraft, models, render, video):
         start,d,_ = shots[int(arrival)]
         n = V((-d.y,d.x,0))
         travel,h,pitch,roll,gear,flaps,spoilers = pose(arrival,t)
-        z = h+ground*cos(pitch)+main_x*sin(pitch)
+        z = h+max(x*sin(pitch)-v*cos(pitch) for x,v in contact)
         center = start + d*travel + UP*z
         key(root,'location',center,frame)
         key(root,'rotation_euler',(roll,pitch,atan2(-d.y,-d.x)),frame)
-        # The gear groups are rigid illustrations. Rotate towards the bays before stowing.
-        for name in ('MainGearL','MainGearR','NoseGear'):
-            obj = bpy.data.objects[name]
-            swing = radians(72)*(1-gear)
-            rotation = (0,swing,0) if name=='NoseGear' else (swing*(1 if name.endswith('L') else -1),0,0)
-            key(obj,'rotation_euler',rotation,frame)
-            key(obj,'scale',(max(.001,gear**.33),)*3,frame)
-        for side in 'LR':
-            key(bpy.data.objects['Flaps'+side],'rotation_euler',(0,flaps,0),frame)
-            key(bpy.data.objects['Spoilers'+side],'rotation_euler',(0,-spoilers,0),frame)
-            key(bpy.data.objects['Rotor'+side],'rotation_euler',(frame*.88,0,0),frame)
-        # A three-quarter side view moves to a slightly elevated chase view as the jet climbs.
+        animate_rig(gears,fans,surfaces,arrival,t,gear,flaps,spoilers,frame)
+        # Start in front of the wing. Follow the runway towards the airport backdrop.
         if arrival:
-            sweep = smooth(t,0,12)
-            azimuth = radians(58-68*sweep)
-            radius = 89-19*sweep
-            height = 21-14*sweep
+            sweep = smooth(t,2.10,11.20)
+            azimuth = radians(94-128*sweep)
+            radius = 70-7*sweep
+            height = 16-11*sweep
         else:
             sweep = smooth(t,0,17)
-            azimuth = radians(-35+85*sweep)
-            radius = 78+10*sweep
-            height = 6+5*sweep+14*smooth(t,13,17)
-        position = center + n*(radius*cos(azimuth)*(-1 if arrival else 1))-d*(radius*sin(azimuth))+UP*height
-        target = center+d*1.8+UP*.9
+            azimuth = radians(-51+91*sweep)
+            radius = 63+6*sweep
+            height = 4+2*sweep+9*smooth(t,13,17)
+        position = center - n*(scale*radius*cos(azimuth))-d*(scale*radius*sin(azimuth))+UP*(scale*height)
+        target = center+d*(scale*.55)+UP*(scale*1.35)
         quat = (target-position).to_track_quat('-Z','Y')
         if previous is not None and previous.dot(quat)<0:
             quat.negate()
@@ -239,7 +363,7 @@ def shoot(folder, aircraft, models, render, video):
                     for curve in bag.fcurves:
                         for keyframe in curve.keyframe_points:
                             keyframe.interpolation = 'LINEAR'
-    scene.frame_set(281)
+    scene.frame_set(286)
     for screen in bpy.data.screens:
         for area in screen.areas:
             if area.type=='VIEW_3D':
@@ -250,29 +374,43 @@ def shoot(folder, aircraft, models, render, video):
                 view.overlay.show_overlays = False
                 view.shading.color_type = 'MATERIAL'
     name = '-'.join([aircraft,models[0][0],models[1][0]])
+    scene.name=name
+    if any(obj.library for obj in scene.objects):
+        raise ValueError('Unexpected linked objects')
     bpy.ops.wm.save_as_mainfile(filepath=str(folder/(name+'.blend')),compress=True)
-    for f in [1,240,281,361,CUT,CUT+168,CUT+183,scene.frame_end]:
+    for f in [1,240,278,286,361,400,CUT,CUT+168,CUT+183,CUT+215,scene.frame_end]:
         scene.frame_set(f)
         d = shots[int(f>=CUT)][1]
         p = root.location-shots[int(f>=CUT)][0]
-        assert abs(p.dot(V((-d.y,d.x,0)))) < .02 and root.location.z >= ground-.001
+        assert abs(p.dot(V((-d.y,d.x,0)))) < .02 and p.z >= ground-.001
+        if f <= 278 or f >= CUT+168:
+            lowest = min((obj.matrix_world @ v.co).z for gear in gears
+                         for obj in bpy.data.objects[gear].children_recursive
+                         if obj.type=='MESH' for v in obj.data.vertices)
+            assert abs(lowest-shots[int(f>=CUT)][0].z) < .002, (f,lowest)
         print('checked',f,round(p.dot(d),2),round(p.z,2),flush=True)
     if render:
-        for label,frame in [('Takeoff',281),('Landing',CUT+183)]:
+        for label,frame in [('Takeoff',286),('Approach',CUT+72),('Landing',CUT+183),
+                            ('Climb',354),('Roll',82)]:
             scene.frame_set(frame)
             scene.render.filepath = str(folder/f'{name}-{label}.png')
             bpy.ops.render.render(write_still=True)
     if video:
-        movie(scene,folder/(name+'.mp4'))
+        movie(scene,folder/(name+'.mp4'),fps)
 
 
 if __name__=='__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('--output',type=Path,default=OUT)
+    cli.add_argument('--output',type=Path,default=BASE/'起降')
+    cli.add_argument('--aircraft-root',type=Path,default=BASE/'客机')
+    cli.add_argument('--airport-root',type=Path,default=BASE/'机场')
     cli.add_argument('--aircraft',default='C919')
     cli.add_argument('--departure',nargs=2,default=('SHA','18L/36R'),metavar=('AIRPORT','RUNWAY'))
     cli.add_argument('--arrival',nargs=2,default=('PKX','17L/35R'),metavar=('AIRPORT','RUNWAY'))
     cli.add_argument('--render',action='store_true')
-    cli.add_argument('--movie',action='store_true',help='Render a 24 fps Workbench preview with ffmpeg')
+    cli.add_argument('--movie',action='store_true',help='Render a Workbench preview with ffmpeg')
+    cli.add_argument('--movie-fps',type=int,choices=(8,12,24),default=24)
     args = cli.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else None)
-    shoot(args.output.resolve(),args.aircraft,[args.departure,args.arrival],args.render,args.movie)
+    routes = [(code.upper(),rw.upper()) for code,rw in (args.departure,args.arrival)]
+    shoot(args.output.resolve(),args.aircraft_root.resolve(),args.airport_root.resolve(),
+          args.aircraft,routes,args.render,args.movie,args.movie_fps)

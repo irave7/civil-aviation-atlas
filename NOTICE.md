@@ -2,7 +2,7 @@
 
 - 机场及跑道基础资料采用 [OurAirports](https://ourairports.com/data/) 的公有领域数据。相关机场名还使用了 [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) 的 CC0 数据及 [GeoNames](https://www.geonames.org/export/) 的 CC BY 4.0 数据。图鉴进行了匹配、译名补充与筛选。
 - 场区和建筑轮廓包含 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) 和 [Overture Maps Foundation](https://docs.overturemaps.org/attribution/) 的 [ODbL 数据库内容](https://opendatacommons.org/licenses/odbl/1-0/)。数据经过选区、分类和坐标转换。东亚建筑轮廓还使用 Qian Shi 等的 [East Asian Buildings](https://doi.org/10.5281/zenodo.8174931)，按 CC BY 4.0 经 Overture Maps 提供。
-- 上海虹桥、北京大兴及新加坡樟宜的 Blender 样板沿用上述跑道资料和建筑数据署名。投影、去重、建筑网格与室内示意由项目脚本生成。三款客机依据图鉴的尺寸表程序化绘制，机型及航司名称用作资料标识。见[生成说明](docs/blender.md)。
+- Blender 机场模型沿用上述跑道与建筑数据署名。新增的 [OpenStreetMap 衍生轮廓与跑道数据](Build/Catalogs/)按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供，详见[覆盖清单和来源](docs/airport-coverage.md)。项目脚本完成投影、去重、网格生成与室内示意。28 款客机根据图鉴收录的尺寸程序化绘制。机型和航司名称用于资料标识。见[生成说明](docs/blender.md)。
 - 香港国际机场 T1 外部模型依据[香港特别行政区政府地政总署可视化三维地图（单体化模型）](https://data.gov.hk/en-data/dataset/hk-landsd-openmap-3d-visualisation-map-individualised-models)，经 DATA.GOV.HK 提供。资料所有权属地政总署。图鉴转换了坐标并应用自制材质。[开放数据平台使用条款](https://data.gov.hk/sc/terms-and-conditions)
 - 香港机场两张实景照片来自 Wikimedia Commons。作者为 [LN9267，T1 外部](https://commons.wikimedia.org/wiki/File:Hong_Kong_International_Airport_Terminal_1_20-12-2025.jpg) 和 [Windmemories，T1 内部](https://commons.wikimedia.org/wiki/File:20250222_Interior_of_Terminal_1,_HKG.jpg)。图片经过缩放或压缩，按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 提供。
 - 随包中文字体为 Noto Sans CJK SC Regular 子集，适用 SIL Open Font License 1.1。完整声明见 [字体许可证](App/Resources/AtlasFallbackChinese-LICENSE.txt)。

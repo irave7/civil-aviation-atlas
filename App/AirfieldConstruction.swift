@@ -185,7 +185,8 @@ enum AirfieldConstruction {
     /// Draw elongated, beveled stencil strokes in the runway's own coordinate system.
     private static func runwayNumber(_ name: String, at origin: Point, forward: Point, width: Float, y: Float, batch: Batch) {
         let digits = name.prefix(while: \.isNumber)
-        guard (1...2).contains(digits.count) else { return }
+        guard (1...2).contains(digits.count), let number = Int(digits), (1...36).contains(number),
+              ["", "L", "C", "R"].contains(String(name.dropFirst(digits.count))) else { return }
         let side = Point(-forward.y, forward.x)
         let scale = min(1, width / 32)
         func character(_ symbol: Character, _ lateral: Float, _ distance: Float) {

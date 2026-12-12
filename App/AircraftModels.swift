@@ -41,7 +41,7 @@ final class FlightAircraftExterior {
     private var previousFan: Float = -1
     private var lit = false
 
-    init(root: Entity, flaps: [Entity], landingGear: Entity, length: Float) {
+    init(root: Entity, flaps: [Entity], landingGear: Entity, length: Float, mainGearX: Float? = nil) {
         self.root = root
         flapHinges = flaps.map { ($0, $0.transform) }
         spoilerHinges = root.children.flatMap { wing in
@@ -52,7 +52,7 @@ final class FlightAircraftExterior {
         }
         flapTravel = max(0.30, min(1.30, length * 0.018))
         let footprint = landingGear.visualBounds(relativeTo: root)
-        mainContact = [footprint.max.x - min(0.65, length * 0.012), footprint.min.y, 0]
+        mainContact = [mainGearX ?? (footprint.max.x - min(0.65, length * 0.012)), footprint.min.y, 0]
         // Reparent in world space once, then rotate the unscaled wheel trucks about their attachments.
         gearHinges = Array(landingGear.children).map { assembly in
             let bounds = assembly.visualBounds(relativeTo: landingGear)

@@ -250,7 +250,7 @@ private struct AirportChapter: Identifiable {
 
     @MainActor
     func fact(for airport: Airport, library: AtlasLibrary) -> String? {
-        let runways = (airport.runways ?? []).filter { $0.lengthM > 0 }
+        let runways = AirportSiteCatalog.runwayRecords(for: airport).filter { $0.lengthM > 0 }
         switch highlights {
         case .designations:
             return runways.isEmpty ? nil : "收录跑道 · \(runways.map(\.id).joined(separator: "、"))"
@@ -268,7 +268,7 @@ private struct AirportChapter: Identifiable {
 
     @MainActor
     func question(for airport: Airport, library: AtlasLibrary) -> AtlasObservationQuestion? {
-        let runways = (airport.runways ?? []).filter { $0.lengthM > 0 }
+        let runways = AirportSiteCatalog.runwayRecords(for: airport).filter { $0.lengthM > 0 }
         switch id {
         case "SHA":
             return .init("18 和 36 可以标在什么位置？",
@@ -360,7 +360,7 @@ private struct ChapterRunwaySketch {
     init?(airport: Airport) {
         guard airport.hasCoordinates else { return nil }
         let localLongitudeScale = cos(airport.lat * .pi / 180)
-        lines = (airport.runways ?? []).sorted { $0.lengthM > $1.lengthM }.compactMap { runway in
+        lines = AirportSiteCatalog.runwayRecords(for: airport).sorted { $0.lengthM > $1.lengthM }.compactMap { runway in
             guard let lat = runway.lat, let lon = runway.lon,
                   lat.isFinite, lon.isFinite, runway.lengthM > 0,
                   let heading = runway.heading ?? Self.designationHeading(runway.id), heading.isFinite else { return nil }

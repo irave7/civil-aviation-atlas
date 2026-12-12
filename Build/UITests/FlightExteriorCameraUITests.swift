@@ -32,6 +32,14 @@ final class FlightExteriorCameraUITests: XCTestCase {
         XCTAssertTrue(app.frame.insetBy(dx: -1, dy: -1).contains(exterior.frame))
         screenshot("暂停爬升 · 横屏远景")
         XCUIDevice.shared.orientation = .portrait
+        wait(for: "竖屏画面恢复") { app.frame.width < app.frame.height && zoom.value as? String == "0.72" }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        wait(for: "再次旋转保留远景") { app.frame.width > app.frame.height && zoom.value as? String == "0.72" }
+        let second = expectation(description: "重复切换后画面稳定")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { second.fulfill() }
+        wait(for: [second], timeout: 5)
+        screenshot("暂停爬升 · 再次旋转")
+        XCUIDevice.shared.orientation = .portrait
     }
 
     func testFinalApproachAndLanding() {

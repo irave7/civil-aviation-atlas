@@ -89,6 +89,13 @@ struct FlightExplorationAircraft: View {
     private var canvas: some View {
         GeometryReader { geometry in
             let aspect = Float(geometry.size.width / max(1, geometry.size.height))
+            // On a compact phone the side-by-side layout is wider than the portrait
+            // canvas. Keep a continuous render surface across this breakpoint, even
+            // when a paused RealityView holds the last drawable through rotation.
+            // The camera uses vertical FOV, so center-cropping preserves the visible
+            // aircraft scale. Only the visible width participates in framing.
+            let drawableWidth = UIDevice.current.userInterfaceIdiom == .phone
+                ? max(600, geometry.size.width) : geometry.size.width
             let drift = reduceMotion ? 0.5 : fraction
             let altitude = altitudeMeters.map { $0.isFinite ? max(0, $0) : 0 }
             ZStack {
@@ -111,7 +118,9 @@ struct FlightExplorationAircraft: View {
                         pose(scene, progress: altitude == nil ? drift : 0.5, aspect: aspect)
                     }
                     .id(modelKey)
+                    .frame(width: drawableWidth, height: geometry.size.height)
                     .frame(width: geometry.size.width, height: geometry.size.height)
+                    .clipped()
                     .transaction { $0.animation = nil }
                     .task(id: geometry.size) {
                         // UIKit finishes rotating the drawable after SwiftUI lays it out.

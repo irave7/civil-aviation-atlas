@@ -116,6 +116,108 @@ final class UniversalAtlasUITests: XCTestCase {
         }
     }
 
+    #if !MAINLAND_DISTRIBUTION
+    func testBlenderModels() {
+        let app = XCUIApplication()
+        let locale = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launchArguments = locale + ["-atlas.qa.aircraft", "c919"]
+        app.launch()
+        XCUIDevice.shared.orientation = .portrait
+        let viewport = control("model-viewport", in: app)
+        XCTAssertTrue(viewport.waitForExistence(timeout: 20))
+        if app.buttons["aircraft-model-options"].exists { tap("aircraft-model-options", in: app) }
+        tap("aircraft-blender-toggle", in: app)
+        XCTAssertTrue(viewport.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        attachScreenshot(XCUIScreen.main.screenshot(), named: "C919 · Blender 外形")
+        tap("model-mode-内部", in: app, allowsCenterTap: true)
+        waitForMode("内部", in: app)
+        attachScreenshot(XCUIScreen.main.screenshot(), named: "C919 · 内部")
+        tap("model-interior-view", in: app, allowsCenterTap: true)
+        attachScreenshot(XCUIScreen.main.screenshot(), named: "C919 · 客舱视角")
+        tap("model-mode-剖视", in: app, allowsCenterTap: true)
+        waitForMode("剖视", in: app)
+        attachScreenshot(XCUIScreen.main.screenshot(), named: "C919 · 真实网格剖视")
+        tap("model-mode-拆分", in: app, allowsCenterTap: true)
+        waitForMode("拆分", in: app)
+        attachScreenshot(XCUIScreen.main.screenshot(), named: "C919 · 分件")
+        app.terminate()
+        app.launchArguments = locale + ["-atlas.qa.airport", "PKX"]
+        app.launch()
+        XCTAssertTrue(viewport.waitForExistence(timeout: 25))
+        tap("model-parts", in: app, allowsCenterTap: true)
+        tap("part-site-terminals", in: app, allowsCenterTap: true)
+        let close = control("model-parts-sheet-done", in: app)
+        if close.exists { tap("model-parts-sheet-done", in: app) }
+        attachScreenshot(XCUIScreen.main.screenshot(), named: "大兴 · 航站楼")
+        tap("model-mode-内部", in: app, allowsCenterTap: true)
+        waitForMode("内部", in: app)
+        attachScreenshot(XCUIScreen.main.screenshot(), named: "大兴 · 结构与内部")
+        tap("model-interior-view", in: app, allowsCenterTap: true)
+        attachScreenshot(XCUIScreen.main.screenshot(), named: "大兴 · 近看候机区")
+    }
+    #endif
+
+    func testAircraftWingAndSpoilerGuide() {
+        let app = launchAtlas()
+        openDirectory(in: app)
+        tap("entry-aircraft", in: app)
+        tap("aircraft-a350-900", in: app)
+        checkPartGuide("wing-right", child: "wing-right-spoilers", name: "扰流板",
+                       explanation: "升力", in: app)
+    }
+
+    #if !MAINLAND_DISTRIBUTION
+    func testAirportTerminalAndCheckInGuide() {
+        let app = launchAtlas()
+        tap("globe-featured-HKG", in: app, allowsCenterTap: true)
+        checkPartGuide("hkg-terminal", child: "hkg-checkin", name: "值机大堂",
+                       explanation: "行李", in: app)
+    }
+    #endif
+
+    private func checkPartGuide(_ parent: String, child: String, name: String,
+                                explanation: String, in app: XCUIApplication) {
+        XCTAssertTrue(control("model-viewport", in: app).waitForExistence(timeout: 20))
+        tap("model-parts", in: app, allowsCenterTap: true)
+        tap("part-\(parent)", in: app)
+        tap("model-guide-open", in: app)
+        let scroll = control("model-guide-scroll", in: app)
+        XCTAssertTrue(scroll.waitForExistence(timeout: 10))
+        let link = app.buttons["model-guide-link-\(child)"].firstMatch
+        for _ in 0..<6 {
+            if link.exists && link.isHittable { break }
+            scroll.swipeUp(velocity: .slow)
+        }
+        tap("model-guide-link-\(child)", in: app)
+        let text = control("model-guide-explanation", in: app)
+        XCTAssertTrue(text.waitForExistence(timeout: 10))
+        XCTAssertTrue(text.label.contains(explanation))
+        XCTAssertGreaterThanOrEqual(text.frame.minX, app.frame.minX)
+        XCTAssertLessThanOrEqual(text.frame.maxX, app.frame.maxX)
+        XCTAssertTrue(control("model-guide-title", in: app).label.contains(name))
+        attachScreenshot(app.screenshot(), named: "\(name)详解")
+        tap("model-guide-directory", in: app)
+        XCTAssertTrue(control("part-\(child)", in: app).waitForExistence(timeout: 10))
+        let done = control("model-parts-sheet-done", in: app)
+        if done.exists { tap("model-parts-sheet-done", in: app) }
+        let chip = control("model-part-guide", in: app)
+        XCTAssertTrue(chip.waitForExistence(timeout: 10))
+        XCTAssertTrue(chip.label.contains(name))
+        attachScreenshot(app.screenshot(), named: "\(name)三维模型")
+        tap("model-part-guide", in: app, allowsCenterTap: true)
+        XCTAssertTrue(text.waitForExistence(timeout: 10))
+        XCTAssertTrue(text.label.contains(explanation))
+        let button = app.buttons["model-guide-observe"].firstMatch
+        for _ in 0..<3 {
+            if button.exists && button.isHittable { break }
+            scroll.swipeUp(velocity: .slow)
+        }
+        tap("model-guide-observe", in: app)
+        waitForMode(parent == "hkg-terminal" ? "剖视" : "拆分", in: app)
+        attachScreenshot(app.screenshot(), named: "\(name)所在结构")
+    }
+
     private func launchAtlas(extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"] + extra

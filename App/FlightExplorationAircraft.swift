@@ -10,7 +10,13 @@ struct FlightExplorationAircraft: View {
     let pitch: Double
     var bank: Double = 0
     let gearDown: Bool
-    var flaps: FlightSimulation.Flaps = .retracted
+    let gear: Float
+    let flap: Float
+    let spoiler: Float
+    let fan: Float
+    let clock: Double
+    let angle: FlightChaseCamera
+    var detailed = true
     var showsBackdrop = true
     var altitudeMeters: Double?
     var field: FlightAirfieldFrame?
@@ -24,7 +30,7 @@ struct FlightExplorationAircraft: View {
     @State private var scene: ExplorationAircraftScene?
     @State private var loadedField: (id: String, scenery: FlightAirfieldScenery)?
 
-    private var modelKey: String { "\(profile.id)|\(livery.id)" }
+    private var modelKey: String { "\(profile.id)|\(livery.id)|\(detailed)" }
     private var scenery: FlightAirfieldScenery? { loadedField?.id == field?.sceneID ? loadedField?.scenery : nil }
     private var fraction: Double { min(1, max(0, progress)) }
     private var sourceDescription: String? {
@@ -73,7 +79,7 @@ struct FlightExplorationAircraft: View {
             guard !Task.isCancelled else { return }
             scene = ExplorationAircraftScene(
                 modelKey: modelKey,
-                model: AircraftModels.makeFlightExterior(aircraft: profile, configuration: cabin, livery: livery),
+                model: AircraftModels.makeFlightExterior(aircraft: profile, configuration: cabin, livery: livery, detailed: detailed),
                 length: Float(profile.lengthM), span: Float(profile.wingspanM)
             )
         }
@@ -105,7 +111,15 @@ struct FlightExplorationAircraft: View {
                         pose(scene, progress: altitude == nil ? drift : 0.5, aspect: aspect)
                     }
                     .id(modelKey)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+                    .transaction { $0.animation = nil }
+                    .task(id: geometry.size) {
+                        // UIKit finishes rotating the drawable after SwiftUI lays it out.
+                        // A paused scene has no next flight tick to refresh the projection.
+                        do { try await Task.sleep(for: .milliseconds(460)) } catch { return }
+                        guard !Task.isCancelled else { return }
+                        scene.refreshProjection()
+                    }
                 } else {
                     ProgressView().tint(.white)
                 }
@@ -129,8 +143,8 @@ struct FlightExplorationAircraft: View {
     }
 
     private func pose(_ scene: ExplorationAircraftScene, progress: Double, aspect: Float) {
-        scene.pose(progress: progress, pitch: reduceMotion ? 0 : pitch, bank: reduceMotion ? 0 : bank,
-                   gearDown: gearDown, flaps: flaps, animated: !reduceMotion, aspect: aspect,
+        scene.pose(progress: progress, pitch: pitch, bank: bank, gear: gear, flap: flap, spoiler: spoiler,
+                   fan: fan, clock: reduceMotion ? 0 : clock, angle: angle, aspect: aspect,
                    field: field, scenery: scenery, cockpit: cockpit, zoom: Float(followZoom))
     }
 }
@@ -147,7 +161,6 @@ private final class ExplorationAircraftScene {
     private let span: Float
     private weak var installedSite: Entity?
     private var opacity: Float = 1
-    private let groundClearance: Float
     private let framingCorners: [SIMD3<Float>]
     private static let fieldOfView: Float = 34
 
@@ -156,7 +169,6 @@ private final class ExplorationAircraftScene {
         self.length = length
         self.span = span
         aircraft = model.root
-        groundClearance = max(0, -model.root.visualBounds(relativeTo: model.root).min.y)
         // Cache each component's bounds once. Its far corners carry the current aircraft's real dimensions.
         framingCorners = model.root.children.flatMap { part in
             let box = part.visualBounds(relativeTo: model.root)
@@ -165,10 +177,7 @@ private final class ExplorationAircraftScene {
             }
         }
         exterior = model
-        camera.camera = PerspectiveCameraComponent(
-            near: 0.3, far: 24_000, fieldOfViewInDegrees: Self.fieldOfView,
-            fieldOfViewOrientation: .vertical
-        )
+        refreshProjection()
         world.addChild(camera)
         world.addChild(aircraft)
         addLight(from: [-160, 320, -240], intensity: 2_450,
@@ -177,8 +186,15 @@ private final class ExplorationAircraftScene {
         addLight(from: [-2, 5, 5], intensity: 1_650, color: UIColor(red: 0.69, green: 0.96, blue: 1, alpha: 1))
     }
 
-    func pose(progress: Double, pitch: Double, bank: Double, gearDown: Bool,
-              flaps: FlightSimulation.Flaps, animated: Bool, aspect: Float, field: FlightAirfieldFrame?,
+    func refreshProjection() {
+        camera.camera = PerspectiveCameraComponent(
+            near: 0.3, far: 24_000, fieldOfViewInDegrees: Self.fieldOfView,
+            fieldOfViewOrientation: .vertical
+        )
+    }
+
+    func pose(progress: Double, pitch: Double, bank: Double, gear: Float, flap: Float, spoiler: Float,
+              fan: Float, clock: Double, angle: FlightChaseCamera, aspect: Float, field: FlightAirfieldFrame?,
               scenery: FlightAirfieldScenery?, cockpit: Bool, zoom: Float) {
         if installedSite !== scenery?.root {
             installedSite?.removeFromParent()
@@ -193,14 +209,16 @@ private final class ExplorationAircraftScene {
         let bankRadians = Float(bank) * Float.pi / 180
         aircraft.orientation = simd_quatf(angle: -radians, axis: [0, 0, 1])
             * simd_quatf(angle: bankRadians, axis: [1, 0, 0])
-        exterior.update(flaps: flaps, gearDown: gearDown, animated: animated)
+        exterior.update(gear: gear, flap: flap, spoiler: spoiler, fan: fan, clock: clock)
 
         aircraft.isEnabled = !cockpit
         if let field, let site = installedSite {
             // Keep the camera in aircraft coordinates and apply the inverse heading to the entire site.
             let inverseHeading = simd_quatf(angle: (field.heading + 90) * .pi / 180, axis: [0, 1, 0])
             site.orientation = inverseHeading
-            site.position = inverseHeading.act(-field.position) - [0, groundClearance, 0]
+            // Let the nose rise around the main bogies. Do not bury the rear wheels during rotation.
+            let contact = aircraft.orientation.act(exterior.mainContact)
+            site.position = inverseHeading.act(-field.position) + [0, contact.y, 0]
             aircraft.position = .zero
             let weight = cockpit ? 1 : Float(field.visibility)
             if abs(weight - opacity) > 0.01 || (weight == 1 && weight != opacity) {
@@ -209,14 +227,15 @@ private final class ExplorationAircraftScene {
             }
         }
         if cockpit {
-            let eye = SIMD3<Float>(-length * 0.39, max(1.1, length * 0.04), 0)
+            let eye = aircraft.orientation.act(SIMD3<Float>(-length * 0.39, max(1.1, length * 0.04), 0))
             let forward = aircraft.orientation.act(SIMD3<Float>(-1, -0.035, 0))
             camera.look(at: eye + forward * 100, from: eye,
                         upVector: aircraft.orientation.act([0, 1, 0]), relativeTo: world)
             return
         }
-        let proximity = Float(field?.visibility ?? 0)
-        let direction = simd_normalize(SIMD3<Float>(0.84, 0.47 - 0.22 * proximity, -0.72))
+        let azimuth = Float(angle.azimuth) * .pi / 180
+        let elevation = Float(angle.elevation) * .pi / 180
+        let direction = SIMD3<Float>(cos(azimuth) * cos(elevation), sin(elevation), sin(azimuth) * cos(elevation))
         let right = simd_normalize(simd_cross([0, 1, 0], direction))
         let up = simd_cross(direction, right)
         let target = aircraft.position + SIMD3<Float>(0, extent * 0.04, 0)

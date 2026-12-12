@@ -50,9 +50,16 @@ struct FlightSimulatorCockpit<Terrain: View>: View {
                         .foregroundStyle(.white.opacity(0.78))
                 }
                 Spacer(minLength: 4)
-                Text("\(Int(flight.airspeed.rounded())) kt")
-                    .font(.system(.headline, design: .monospaced).weight(.semibold))
-                    .foregroundStyle(Color(red: 0.52, green: 0.95, blue: 0.82))
+                VStack(alignment: .trailing, spacing: 3) {
+                    Text("\(Int(flight.airspeed.rounded())) kt")
+                        .font(.system(.headline, design: .monospaced).weight(.semibold))
+                        .foregroundStyle(Color(red: 0.52, green: 0.95, blue: 0.82))
+                    if flight.phase != .cruise && flight.heightAboveField < 2_500 {
+                        Text("场高差 \(Int(flight.heightAboveField.rounded())) ft")
+                            .font(.caption.monospacedDigit())
+                            .accessibilityLabel("高于跑道 \(Int(flight.heightAboveField.rounded())) 英尺")
+                    }
+                }
             }
             .padding(.horizontal, 15)
             .padding(.vertical, 9)
@@ -79,8 +86,8 @@ private struct FlightCockpitScenery: View, Animatable {
     init(flight: FlightSimulation, taxiing: Bool) {
         showsPavement = flight.onGround || flight.phase == .landing
         self.taxiing = taxiing
-        pitch = flight.effectivePitch
-        bank = flight.effectiveBank
+        pitch = flight.airframePitch
+        bank = flight.airframeBank
         distance = taxiing ? flight.taxiDistanceM : flight.runwayUsed + flight.landingRollM
     }
 
@@ -246,8 +253,8 @@ struct FlightCockpitControls: View {
                 let pitchScale = size.height / 45
                 var horizon = context
                 horizon.translateBy(x: center.x, y: center.y)
-                horizon.rotate(by: .degrees(-flight.effectiveBank))
-                horizon.translateBy(x: 0, y: flight.effectivePitch * pitchScale)
+                horizon.rotate(by: .degrees(-flight.airframeBank))
+                horizon.translateBy(x: 0, y: flight.airframePitch * pitchScale)
                 horizon.fill(Path(CGRect(x: -reach, y: -reach, width: reach * 2, height: reach)),
                              with: .color(Color(red: 0.14, green: 0.37, blue: 0.56)))
                 horizon.fill(Path(CGRect(x: -reach, y: 0, width: reach * 2, height: reach)),
@@ -274,7 +281,7 @@ struct FlightCockpitControls: View {
             .frame(height: 82)
             .clipShape(.rect(cornerRadius: 6))
             .accessibilityHidden(true)
-            Text("\(read(flight.airspeed)) kt  ·  \(read(flight.altitude)) ft\n俯仰 \(read(flight.effectivePitch))°  ·  坡度 \(read(flight.effectiveBank))°")
+            Text("\(read(flight.airspeed)) kt  ·  \(read(flight.altitude)) ft\n俯仰 \(read(flight.airframePitch))°  ·  坡度 \(read(flight.airframeBank))°")
                 .font(.system(.footnote, design: .monospaced))
                 .foregroundStyle(instrumentInk)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -287,7 +294,7 @@ struct FlightCockpitControls: View {
         case .attitude: ""
         case .navigation: "航程 \(Int(flight.progress * 100))%\n\(flight.phase.title)"
         case .engines:
-            (1...layout.engines).map { "发动机 \($0)  \(read(flight.throttle))%" }.joined(separator: "\n")
+            (1...layout.engines).map { "发动机 \($0)  \(read(flight.engineSpool * 100))%" }.joined(separator: "\n")
         case .systems: "\(flight.gearDown ? "起落架放下" : "起落架收起") · 襟翼\(flight.flaps.title)\n\(flight.brake ? "刹车已设" : "刹车已松")"
         case .standby: "\(read(flight.airspeed)) kt\n\(read(flight.altitude)) ft"
         case .flightData: "垂直速度 \(read(flight.verticalSpeed)) ft/min\n地速 \(read(flight.groundSpeedKnots)) kt"

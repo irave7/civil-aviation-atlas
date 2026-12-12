@@ -8,7 +8,9 @@ struct FlightSimulatorAircraftMarker: Equatable {
     let pitch: Double
     let bank: Double
     let gearDown: Bool
-    var flaps: FlightSimulation.Flaps = .retracted
+    let gear: Float
+    let flap: Float
+    let spoiler: Float
 }
 
 @MainActor
@@ -16,7 +18,6 @@ struct FlightSimulatorMapAircraft: View {
     let marker: FlightSimulatorAircraftMarker
     let heading: Double
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scene: FlightMapAircraftScene?
 
     private var key: FlightMapAircraftScene.Key {
@@ -32,17 +33,17 @@ struct FlightSimulatorMapAircraft: View {
                     .frame(width: geometry.size.width * 0.66, height: geometry.size.height * 0.53)
                     .blur(radius: 5)
                 if let scene, scene.key == key {
-                    let pitch = reduceMotion ? 0 : marker.pitch
-                    let bank = reduceMotion ? 0 : marker.bank
+                    let pitch = marker.pitch
+                    let bank = marker.bank
                     RealityView { content in
                         content.camera = .virtual
                         content.renderingEffects.motionBlur = .disabled
                         content.add(scene.world)
-                        scene.update(heading: heading, pitch: pitch, bank: bank, gearDown: marker.gearDown,
-                                     flaps: marker.flaps, animated: !reduceMotion, aspect: aspect)
+                        scene.update(heading: heading, pitch: pitch, bank: bank, gear: marker.gear,
+                                     flap: marker.flap, spoiler: marker.spoiler, aspect: aspect)
                     } update: { _ in
-                        scene.update(heading: heading, pitch: pitch, bank: bank, gearDown: marker.gearDown,
-                                     flaps: marker.flaps, animated: !reduceMotion, aspect: aspect)
+                        scene.update(heading: heading, pitch: pitch, bank: bank, gear: marker.gear,
+                                     flap: marker.flap, spoiler: marker.spoiler, aspect: aspect)
                     }
                     .id(key)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -89,7 +90,7 @@ private final class FlightMapAircraftScene {
 
     init(key: Key, profile: AircraftProfile, configuration: AircraftConfiguration, livery: AircraftLivery) {
         self.key = key
-        exterior = AircraftModels.makeFlightExterior(aircraft: profile, configuration: configuration, livery: livery)
+        exterior = AircraftModels.makeFlightExterior(aircraft: profile, configuration: configuration, livery: livery, detailed: false)
         aircraft = exterior.root
         extent = Float(max(profile.wingspanM, profile.lengthM))
         camera.camera = PerspectiveCameraComponent(near: 0.1, far: extent * 8,
@@ -100,14 +101,14 @@ private final class FlightMapAircraftScene {
         addLight(at: [4, 3, 5], intensity: 2_150, color: UIColor(red: 0.83, green: 0.94, blue: 1, alpha: 1))
     }
 
-    func update(heading: Double, pitch: Double, bank: Double, gearDown: Bool,
-                flaps: FlightSimulation.Flaps, animated: Bool, aspect: Float) {
+    func update(heading: Double, pitch: Double, bank: Double, gear: Float,
+                flap: Float, spoiler: Float, aspect: Float) {
         let radians = Float.pi / 180
         let yaw = simd_quatf(angle: -Float(heading + 90) * radians, axis: [0, 1, 0])
         let pitch = simd_quatf(angle: -Float(pitch) * radians, axis: [0, 0, 1])
         let roll = simd_quatf(angle: Float(bank) * radians, axis: [1, 0, 0])
         aircraft.orientation = yaw * pitch * roll
-        exterior.update(flaps: flaps, gearDown: gearDown, animated: animated)
+        exterior.update(gear: gear, flap: flap, spoiler: spoiler)
 
         guard aspect != lastAspect else { return }
         lastAspect = aspect

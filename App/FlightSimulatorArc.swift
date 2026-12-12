@@ -32,7 +32,7 @@ struct FlightSimulatorArc: Equatable {
         self.direction = direction
         self.departureCourse = departureCourse.flatMap { $0.isFinite ? $0 : nil }
         self.arrivalCourse = arrivalCourse.flatMap { $0.isFinite ? $0 : nil }
-        let transition = min(9_000 / Self.earthRadius, angle * 0.22)
+        let transition = min(36_000 / Self.earthRadius, angle * 0.24)
         let proportion = angle > 1e-8 ? transition / angle : 0
         let startJoin = start * cos(transition) + direction * sin(transition)
         let startTangent = direction * cos(transition) - start * sin(transition)
@@ -41,11 +41,11 @@ struct FlightSimulatorArc: Equatable {
         // Simulated turns near the endpoints connect the runway directions to the en-route great circle.
         departure = self.departureCourse.flatMap { course in
             RunwayTransition(fraction: proportion, length: transition, start: start, end: startJoin,
-                             entry: Self.tangent(at: origin, course: course), exit: startTangent)
+                             entry: Self.tangent(at: origin, course: course), exit: startTangent, departing: true)
         }
         arrival = self.arrivalCourse.flatMap { course in
             RunwayTransition(fraction: proportion, length: transition, start: endJoin, end: end,
-                             entry: endTangent, exit: Self.tangent(at: destination, course: course))
+                             entry: endTangent, exit: Self.tangent(at: destination, course: course), departing: false)
         }
     }
 
@@ -77,12 +77,60 @@ struct FlightSimulatorArc: Equatable {
         return atan2(simd_dot(tangent, east), simd_dot(tangent, north)) * 180 / .pi
     }
 
+    func pose(at progress: Double) -> FlightGroundPose {
+        let point = coordinate(at: progress)
+        return FlightGroundPose(latitude: point.latitude, longitude: point.longitude, heading: heading(at: progress))
+    }
+
+    func turnBank(at progress: Double) -> Double {
+        guard angle > 0, runwayTransition(at: progress) != nil else { return 0 }
+        let delta = min(0.01, 600 / (angle * Self.earthRadius))
+        let change = FlightGroundPose.headingChange(from: heading(at: max(0, progress - delta)),
+                                                    to: heading(at: min(1, progress + delta)))
+        return max(-20, min(20, -change * 2.8))
+    }
+
+    /// A teaching circuit for a missed approach. Preserve the initial climb course and
+    /// join the final inbound tangent without moving the map backwards under the jet.
+    func rejoinTrack(from fraction: Double, to target: Double) -> [FlightGroundPose] {
+        let a = pose(at: fraction), b = pose(at: target)
+        if fraction + 0.0001 < target {
+            return (0...64).map { pose(at: fraction + (target - fraction) * Double($0) / 64) }
+        }
+        let a1 = a.displaced(by: 1_250, toward: a.heading)
+        let b1 = b.displaced(by: -1_250, toward: b.heading)
+        let outbound = a1.course(to: b1)
+        let radius = min(4_000, max(700, a1.distance(to: b1) / 7))
+        let c = a1.displaced(by: radius * 2, toward: outbound - 90)
+        let d = b1.displaced(by: radius * 2, toward: outbound - 90)
+        var track = [a, a1]
+        func bend(from start: FlightGroundPose, facing initial: Double, to end: FlightGroundPose, facing final: Double) {
+            let origin = FlightSimulatorArc.vector(CLLocationCoordinate2D(latitude: start.latitude, longitude: start.longitude))
+            let e = FlightSimulatorArc.vector(CLLocationCoordinate2D(latitude: end.latitude, longitude: end.longitude))
+            let handle = radius * 1.33 / Self.earthRadius
+            let h = origin + Self.tangent(at: Self.coordinate(origin), course: initial) * handle
+            let k = e - Self.tangent(at: Self.coordinate(e), course: final) * handle
+            for i in 1...36 {
+                let t = Double(i) / 36, s = 1 - t
+                let first = origin * (s * s * s) + h * (3 * t * s * s)
+                let last = k * (3 * t * t * s) + e * (t * t * t)
+                let point = Self.coordinate(first + last)
+                track.append(FlightGroundPose(latitude: point.latitude, longitude: point.longitude, heading: final))
+            }
+        }
+        bend(from: a1, facing: a.heading, to: c, facing: outbound)
+        track.append(d)
+        bend(from: d, facing: outbound, to: b1, facing: b.heading)
+        track.append(b)
+        return track
+    }
+
     private func runwayTransition(at progress: Double) -> (curve: RunwayTransition, fraction: Double)? {
         if let departure, progress <= departure.fraction {
-            return (departure, progress / departure.fraction)
+            return (departure, min(1, max(0, progress / departure.fraction)))
         }
         if let arrival, progress >= 1 - arrival.fraction {
-            return (arrival, 1 - (1 - progress) / arrival.fraction)
+            return (arrival, min(1, max(0, 1 - (1 - progress) / arrival.fraction)))
         }
         return nil
     }
@@ -95,21 +143,39 @@ struct FlightSimulatorArc: Equatable {
         let exit: SIMD3<Double>
         let bend: SIMD3<Double>
 
+        let lead: Double
+        let trail: Double
+        let straightStart: SIMD3<Double>
+        let straightEnd: SIMD3<Double>
+
         init?(fraction: Double, length: Double, start: SIMD3<Double>, end: SIMD3<Double>,
-              entry: SIMD3<Double>, exit: SIMD3<Double>) {
+              entry: SIMD3<Double>, exit: SIMD3<Double>, departing: Bool) {
             guard fraction > 0 else { return nil }
             self.fraction = fraction
-            self.start = start
-            self.end = end
-            self.entry = entry * length * 0.85
-            self.exit = exit * length * 0.85
-            let tangent = end - start
+            // Reserve a runway-aligned corridor. A cubic starting at the threshold
+            // turns too early, visibly pulling the jet off the centerline at low altitude.
+            let corridor = min(length * 0.38, (departing ? 5_500 : 9_200) / FlightSimulatorArc.earthRadius)
+            let lead = departing ? corridor / length : 0
+            let trail = departing ? 0 : corridor / length
+            self.lead = lead
+            self.trail = trail
+            straightStart = start
+            straightEnd = end
+            let a = start + entry * (lead * length)
+            let b = end - exit * (trail * length)
+            self.start = a
+            self.end = b
+            self.entry = entry * (length - corridor)
+            self.exit = exit * (length - corridor)
+            let tangent = b - a
             let backward = min(simd_dot(simd_normalize(tangent), entry), simd_dot(simd_normalize(tangent), exit))
-            // A nearly opposite heading needs lateral room to turn without doubling back along the same line.
-            bend = simd_normalize(simd_cross(start, tangent)) * (length * max(0, -backward - 0.70))
+            bend = simd_normalize(simd_cross(a, tangent)) * (length * max(0, -backward - 0.70))
         }
 
-        func point(at t: Double) -> SIMD3<Double> {
+        func point(at fraction: Double) -> SIMD3<Double> {
+            if lead > 0 && fraction < lead { return straightStart + (start - straightStart) * (fraction / lead) }
+            if trail > 0 && fraction > 1 - trail { return straightEnd + (end - straightEnd) * ((1 - fraction) / trail) }
+            let t = (fraction - lead) / (1 - lead - trail)
             let s = 1 - t
             let a = s * s * (1 + 2 * t)
             let b = t * s * s
@@ -118,7 +184,10 @@ struct FlightSimulatorArc: Equatable {
             return start * a + entry * b + end * c + exit * d + bend * (16 * t * t * s * s)
         }
 
-        func direction(at t: Double) -> SIMD3<Double> {
+        func direction(at fraction: Double) -> SIMD3<Double> {
+            if fraction < lead { return entry }
+            if fraction > 1 - trail { return exit }
+            let t = (fraction - lead) / (1 - lead - trail)
             let s = 1 - t
             return (end - start) * (6 * t * s) + entry * (s * (1 - 3 * t))
                 + exit * (t * (3 * t - 2)) + bend * (32 * t * s * (1 - 2 * t))
@@ -194,13 +263,18 @@ struct FlightSimulatorArc: Equatable {
     }
 
     func followCamera(at progress: Double, groundCoordinate: CLLocationCoordinate2D?) -> MapCamera {
+        let localDistance = 1_750.0
         if let groundCoordinate {
-            return MapCamera(centerCoordinate: groundCoordinate, distance: 4_500, pitch: 26)
+            return MapCamera(centerCoordinate: groundCoordinate, distance: localDistance, pitch: 26)
         }
         let regional = min(2_200_000, max(24_000, Self.earthRadius * angle * 0.19))
-        let blend = min(1, min(progress, 1 - progress) / 0.10)
+        let toAirport = max(0, min(progress, 1 - progress)) * Self.earthRadius * angle
+        let blend = min(1, toAirport / min(110_000, max(4_000, Self.earthRadius * angle * 0.10)))
         let smooth = blend * blend * (3 - 2 * blend)
-        return MapCamera(centerCoordinate: coordinate(at: progress), distance: 4_500 + (regional - 4_500) * smooth,
+        // Use a local scale even on intercontinental flights. Fraction-only zoom
+        // kept the view tightly cropped until long after leaving the airport.
+        let near = localDistance + toAirport * 0.63
+        return MapCamera(centerCoordinate: coordinate(at: progress), distance: min(regional, near) * (1 - smooth) + regional * smooth,
                          pitch: 26 * (1 - smooth))
     }
 

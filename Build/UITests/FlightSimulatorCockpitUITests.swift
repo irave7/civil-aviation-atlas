@@ -106,8 +106,11 @@ final class FlightSimulatorCockpitUITests: XCTestCase {
         let list = app.collectionViews.firstMatch
         reveal(option, in: list)
         tap(option)
+        XCTAssertTrue(option.isSelected, "应选中汉莎航空")
         let preview = app.buttons["simulator-cabin-preview"].firstMatch
-        for _ in 0..<8 where !preview.exists || !preview.isHittable { list.swipeDown(velocity: .slow) }
+        XCTAssertTrue(preview.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.frame.contains(preview.frame), "选完最后一项后，试听按钮仍应可见")
+        XCTAssertTrue(preview.label.contains("汉莎航空"), "试听按钮应显示当前航司")
         tap(preview)
         let played = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             preview.label.contains("已播放汉莎航空")

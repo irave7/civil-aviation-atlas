@@ -1,6 +1,48 @@
 import Observation
 import SwiftUI
 
+extension ExplorationNarrationCue {
+    static func current(in simulation: FlightSimulation) -> Self {
+        switch simulation.phase {
+        case .briefing: return .briefing
+        case .takeoff:
+            if simulation.takeoffAborted { return .aborted }
+            if simulation.groundStage == .taxiOut { return .taxiOut }
+            // The airframe rotates before leaving the ground, including in assisted flight.
+            if simulation.airframePitch > 0 { return .rotate }
+            return simulation.airspeed >= simulation.rotationSpeed * 0.5 ? .roll : .departing
+        case .climb:
+            if simulation.missedApproach { return .goAround }
+            // At double speed the nose starts to rise less than a second before liftoff.
+            // Keep this one short callout intact until the wheels are clear of the runway.
+            return simulation.heightAboveField < 40 ? .rotate : .gearUp
+        case .cruise: return simulation.wind == .turbulence ? .turbulence : .cruise
+        case .approach: return .approach
+        case .landing:
+            if simulation.groundStage == .taxiIn { return .taxiIn }
+            if simulation.onGround { return .touchdown }
+            return simulation.heightAboveField <= 65 ? .flare : .gearDown
+        case .arrived: return .arrived
+        }
+    }
+
+    func spokenFallback(for simulation: FlightSimulation) -> String {
+        FlightAudioText.transcript(for: ExplorationNarrator.audioURL(for: self, voice: .guide))
+            ?? simulation.instruction
+    }
+
+    /// A response to a question can outlast several phases, particularly at 2×.
+    /// A missed callout is preferable to hearing it after the manoeuvre.
+    fileprivate var freshness: Duration {
+        switch self {
+        case .rotate, .flare, .touchdown, .roll: .milliseconds(900)
+        case .departing, .gearUp, .gearDown, .turbulence, .taxiIn, .taxiOut: .seconds(3)
+        case .goAround, .approach, .cruise: .seconds(5)
+        case .briefing, .arrived, .aborted: .seconds(15)
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class FlightVoiceInteraction {
@@ -23,6 +65,7 @@ final class FlightVoiceInteraction {
 
     private struct PendingBroadcast {
         let message: Message
+        let expires: ContinuousClock.Instant
         let sound: FlightSimulatorSound
         let onStarted: (@MainActor () -> Void)?
         let onCabinStarted: (@MainActor () -> Void)?
@@ -36,8 +79,12 @@ final class FlightVoiceInteraction {
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var protectsManualPlayback = false
     @ObservationIgnored private var pendingBroadcast: PendingBroadcast?
+    @ObservationIgnored private var pausedWithFlight = false
+    @ObservationIgnored private var manuallyPaused = false
+    @ObservationIgnored private var lastAutomatic: (cue: ExplorationNarrationCue, time: ContinuousClock.Instant)?
 
     var isSpeaking: Bool { status == .guide || status == .cabin }
+    var liveCaption: String? { isSpeaking ? summary : nil }
     var isPaused: Bool { status == .paused }
     var canPause: Bool { isSpeaking || isPaused }
     var canReplay: Bool { message != nil }
@@ -63,18 +110,36 @@ final class FlightVoiceInteraction {
 
     func play(_ cue: ExplorationNarrationCue, voice: ExplorationVoice, text: String,
               recording: URL?, cabin: URL?, cabinTitle: String?, sound: FlightSimulatorSound,
+              sampleStyle: Bool = false,
               onStarted: (@MainActor () -> Void)? = nil, onCabinStarted: (@MainActor () -> Void)? = nil) {
         let broadcast = Broadcast(cue: cue, voice: voice, recording: recording, cabin: cabin, cabinTitle: cabinTitle)
         let audio = recording ?? ExplorationNarrator.audioURL(for: cue, voice: voice)
         let caption = voice == .system ? text : FlightAudioText.transcript(for: audio) ?? text
         let next = Message(heading: cue.phaseLabel, text: caption, voice: voice, broadcast: broadcast)
-        if protectsManualPlayback {
-            // Keep the latest phase once, even if the pilot pauses the spoken reply.
-            pendingBroadcast = PendingBroadcast(message: next, sound: sound,
-                                                onStarted: onStarted, onCabinStarted: onCabinStarted)
-        } else {
-            load(next, sound: sound, onStarted: onStarted, onCabinStarted: onCabinStarted)
+        let now = ContinuousClock.now
+        if !sampleStyle {
+            if let previous = lastAutomatic {
+                if previous.cue == cue, now - previous.time < .seconds(1) { return }
+                // A throttle adjustment can briefly cross the same threshold in reverse.
+                // A missed approach already announces the plan to try again.
+                switch (previous.cue, cue) {
+                case (.roll, .departing), (.rotate, .roll), (.gearUp, .rotate), (.goAround, .approach):
+                    return
+                case (.taxiOut, .departing) where isSpeaking && message?.broadcast?.cabin != nil:
+                    // Let the cabin crew finish the seat-belt reminder on runway entry.
+                    return
+                default: break
+                }
+            }
+            if protectsManualPlayback || manuallyPaused || pausedWithFlight {
+                pendingBroadcast = PendingBroadcast(message: next, expires: now + cue.freshness, sound: sound,
+                                                    onStarted: onStarted, onCabinStarted: onCabinStarted)
+                return
+            }
+            lastAutomatic = (cue, now)
         }
+        pendingBroadcast = nil
+        load(next, sound: sound, onStarted: onStarted, onCabinStarted: onCabinStarted)
     }
 
     func ask(_ question: FlightVoiceQuestion, voice: ExplorationVoice, sound: FlightSimulatorSound) {
@@ -87,14 +152,40 @@ final class FlightVoiceInteraction {
     }
 
     func togglePause() {
-        if isPaused { narrator.resume() }
-        else if isSpeaking { narrator.pause() }
+        if isPaused {
+            manuallyPaused = false
+            pausedWithFlight = false
+            // A new flight phase supersedes a paused automatic announcement.
+            if !protectsManualPlayback, pendingBroadcast != nil {
+                if !loadPendingIfFresh() { stop() }
+            } else {
+                narrator.resume()
+            }
+        } else if isSpeaking {
+            manuallyPaused = true
+            narrator.pause()
+        }
+    }
+
+    func pauseForFlight() {
+        guard !manuallyPaused, isSpeaking || status == .loading else { return }
+        pausedWithFlight = true
+        narrator.pause()
+    }
+
+    func resumeForFlight() {
+        guard pausedWithFlight else { return }
+        pausedWithFlight = false
+        narrator.resume()
     }
 
     func stop(clear: Bool = false) {
         generation &+= 1
         protectsManualPlayback = false
         pendingBroadcast = nil
+        pausedWithFlight = false
+        manuallyPaused = false
+        lastAutomatic = nil
         narrator.stop()
         activeSound?.setNarrationActive(false)
         activeSound = nil
@@ -102,9 +193,9 @@ final class FlightVoiceInteraction {
         if clear { message = nil }
     }
 
-    func previewCabin(_ url: URL, onStarted: (@Sendable () -> Void)? = nil) {
+    func previewCabin(_ url: URL, result: @escaping @Sendable (Bool) -> Void) {
         stop()
-        narrator.previewCabin(url, onStarted: onStarted)
+        narrator.previewCabin(url, result: result)
     }
 
     private func load(_ next: Message, sound: FlightSimulatorSound, manual: Bool = false,
@@ -119,6 +210,8 @@ final class FlightVoiceInteraction {
         captionChannel = .guide
         message = next
         protectsManualPlayback = manual
+        pausedWithFlight = false
+        manuallyPaused = false
         status = .loading
         let observer: @Sendable (ExplorationNarrator.Event) -> Void = { [weak self] event in
             Task { @MainActor [weak self] in
@@ -164,9 +257,19 @@ final class FlightVoiceInteraction {
     private func finishPlayback(unavailable: Bool) {
         status = unavailable ? .unavailable : .finished
         protectsManualPlayback = false
-        guard let pending = pendingBroadcast else { return }
+        manuallyPaused = false
+        pausedWithFlight = false
+        _ = loadPendingIfFresh()
+    }
+
+    private func loadPendingIfFresh() -> Bool {
+        guard let pending = pendingBroadcast else { return false }
         pendingBroadcast = nil
+        let now = ContinuousClock.now
+        guard now <= pending.expires, let cue = pending.message.broadcast?.cue else { return false }
+        lastAutomatic = (cue, now)
         load(pending.message, sound: pending.sound, onStarted: pending.onStarted, onCabinStarted: pending.onCabinStarted)
+        return true
     }
 }
 
@@ -202,9 +305,14 @@ struct FlightVoiceQuestion: Identifiable {
         let airspeed = Int(simulation.airspeed.rounded())
         let groundSpeed = Int(simulation.groundSpeedKnots.rounded())
         let altitude = Int(simulation.altitude.rounded())
-        let instruments = simulation.onGround
-            ? "当前地速是\(groundSpeed)节。看看窗外的地面，它向后移动得越快，地速就越大。"
-            : "高度表读作\(altitude)英尺。再看空速表，\(airspeed)节，表示飞机穿过周围空气的速度。"
+        let instruments: String
+        if simulation.onGround {
+            instruments = groundSpeed == 0
+                ? "当前地速是零节。飞机相对地面静止。"
+                : "当前地速是\(groundSpeed)节。这是飞机相对地面移动的速度。"
+        } else {
+            instruments = "当前高度\(altitude)英尺，空速\(airspeed)节。空速指的是飞机相对空气的速度。"
+        }
         return [
             .init(kind: .nextStep, answer: simulation.instruction),
             .init(kind: .progress, answer: position),

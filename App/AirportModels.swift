@@ -114,6 +114,18 @@ enum AirportModels {
         // Elevated Sky Bridge and the representative gates of the main terminal.
         annexes.line([2.28, 0.39, -4.10], [2.28, 0.39, -0.61], width: 0.15, height: 0.12, .terminalGlass)
         annexes.line([2.28, 0.46, -4.10], [2.28, 0.46, -0.61], width: 0.19, height: 0.025, .roofWhite)
+        // The two repeating side trusses and the cantilevered edge of the roof
+        // make the elevated passage readable from both above and the apron.
+        for side: Float in [-1, 1] {
+            let x = 2.28 + 0.077 * side
+            for bay in 0..<26 {
+                let z = Float(-4.10) + Float(bay) * 3.49 / 26
+                let next = z + 3.49 / 26
+                let low: Float = bay.isMultiple(of: 2) ? 0.331 : 0.447
+                annexes.line([x, low, z], [x, 0.778 - low, next], width: 0.008, height: 0.008, .steel)
+            }
+            annexes.line([x, 0.331, -4.10], [x, 0.331, -0.61], width: 0.009, height: 0.013, .deepSteel)
+        }
         for z in [-4.10, -3.10, -1.60] as [Float] {
             annexes.box([0.065, 0.34, 0.07], [2.28, 0.18, z], .concreteTrim)
         }
@@ -213,6 +225,12 @@ enum AirportModels {
                 surfaces.line([origin.x, 0.105, origin.y], [join.x, 0.105, join.y], width: 0.046, height: 0.06, .terminalGlass)
                 surfaces.line([join.x, 0.10, join.y], [gate.x, 0.079, gate.y], width: 0.041, height: 0.048, .roofCool)
                 surfaces.box([0.027, 0.073, 0.027], [join.x, 0.040, join.y], .deepSteel)
+                surfaces.line([origin.x, 0.137, origin.y], [join.x, 0.137, join.y], width: 0.054, height: 0.005, .roofWhite)
+                surfaces.taper(y1: 0.073, y2: 0.139, radius1: 0.032, radius2: 0.032, segments: 10,
+                               paint: .steel, center: join)
+                surfaces.line([join.x, 0.099, join.y], [gate.x, 0.078, gate.y], width: 0.043, height: 0.018, .deepSteel)
+                surfaces.box([0.054, 0.044, 0.049], [gate.x, 0.079, gate.y], .terminalGlass)
+                surfaces.box([0.024, 0.044, 0.022], [gate.x, 0.036, gate.y], .steel)
                 let stand = gate + side * (0.52 * sign)
                 surfaces.line([gate.x, 0.015, gate.y], [stand.x, 0.015, stand.y], width: 0.011, height: 0.004, .taxiYellow)
                 if Int(t * 10).isMultiple(of: 3) {
@@ -363,33 +381,14 @@ enum AirportModels {
         let marks = BatchSet()
         let length = spec.length
         let width = spec.width
-        let half = length * 0.5
-        pavement.box([length, 0.036, width], [0, 0.021, 0], .asphalt)
-        pavement.box([length, 0.012, width + 0.12], [0, 0.006, 0], .asphaltEdge)
-        let lineWidth = min(width * 0.035, 0.013)
-        for z in [-1, 1] as [Float] {
-            marks.box([length * 0.989, 0.0028, lineWidth], [0, 0.041, z * (width / 2 - lineWidth * 1.65)], .runwayWhite)
-        }
-        let centreLimit = max(0, half - 2.55)
-        for x in stride(from: -centreLimit, through: centreLimit, by: 0.55) {
-            marks.box([min(length * 0.12, 0.30), 0.0027, max(width * 0.030, 0.013)], [x, 0.043, 0], .runwayWhite)
-        }
-        let endLabels = spec.id.split(separator: "/", omittingEmptySubsequences: true)
-        for (index, sign) in [Float(-1), 1].enumerated() {
-            let threshold = max(0, half - min(spec.displacedEnds[index], length * 0.19) - 0.2)
-            for stripe in [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5] {
-                let z = Float(stripe) * width * 0.071
-                marks.box([min(0.32, length * 0.10), 0.003, width * 0.042], [sign * threshold, 0.042, z], .runwayWhite)
-            }
-            if index < endLabels.count {
-                addRunwayNumber(String(endLabels[index]), at: sign * max(0, threshold - 0.41), width: width * 0.51, mirror: sign > 0, to: marks)
-            }
-            for z in [-1, 1] as [Float] {
-                marks.box([min(0.42, length * 0.10), 0.003, width * 0.144], [sign * max(0, threshold - 1.45), 0.042, z * width * 0.22], .runwayWhite)
-            }
-        }
-        pavement.install(on: shell, label: "runway-pavement")
-        marks.install(on: markings, label: "runway-markings")
+        let runwayLength = length * metersPerUnit
+        AirfieldConstruction.pave(
+            from: [-runwayLength / 2, 0], along: [1, 0], length: runwayLength,
+            width: width * metersPerUnit, names: spec.id.split(separator: "/").map(String.init),
+            batch: pavement, markingLayer: marks, displaced: spec.displacedEnds.map { $0 * metersPerUnit }
+        )
+        pavement.install(on: shell, label: "runway-pavement", surfaceAxis: [1, 0], metersPerUnit: metersPerUnit)
+        marks.install(on: markings, label: "runway-markings", surfaceAxis: [1, 0], metersPerUnit: metersPerUnit)
         AtlasGeometry.partCollider(runway, size: [length, 0.08, width + 0.035], center: [0, 0.02, 0])
         let meters = Int((length * metersPerUnit).rounded())
         let reportedWidth = Int((width * metersPerUnit).rounded())
@@ -399,30 +398,15 @@ enum AirportModels {
         let framing = max(1.3, length * 1.44)
         let markingsPart = AtlasPart(
             id: markings.name, label: "跑道标线", symbol: "line.3.horizontal",
-            detail: "跑道识别号、中线和入口标线的示意层。", entity: markings, focus: focus,
+            detail: "单独提起标线层，对照入口条纹、跑道识别号、中线和接地区的相对位置。标线与灯具为示意。", entity: markings, focus: focus,
             focusDistance: framing, explodeOffset: [0, max(0.11, min(1.25, length * 0.09)), 0]
         )
         return AtlasPart(id: runway.name, label: spec.name, symbol: "road.lanes", detail: detail, entity: runway, focus: focus, focusDistance: framing, shell: shell, explodeOffset: explodeOffset, children: [markingsPart], sizeText: size)
     }
 
-    private static func addRunwayNumber(_ text: String, at x: Float, width: Float, mirror: Bool, to batch: BatchSet) {
-        let count = max(1, text.count)
-        let cell = width / Float(count * 4 - 1)
-        let sign: Float = mirror ? -1 : 1
-        for (letter, character) in text.enumerated() {
-            guard let rows = AirfieldGeometry.runwayGlyphs[character] else { continue }
-            for (row, bits) in rows.enumerated() {
-                for column in 0..<3 where bits & (1 << (2 - column)) != 0 {
-                    let z = Float(letter * 4 + column) * cell - width / 2
-                    let a = x + sign * (Float(2 - row) * 0.049)
-                    batch.box([0.048, 0.003, cell * 0.96], [a, 0.043, z * sign], .runwayWhite)
-                }
-            }
-        }
-    }
-
     private static func addHongKongPavement(to root: Entity, runways: [RunwayShape]) {
         let paved = BatchSet()
+        let taxiways = BatchSet()
         for (index, runway) in runways.enumerated() {
             let start = runway.center.x - runway.length / 2
             let end = runway.center.x + runway.length / 2
@@ -430,15 +414,15 @@ enum AirportModels {
             paved.box([runway.length + 1.55, 0.015, 1.55], [runway.center.x, 0.007, z], .grassStrip)
             let offsets: [Float] = index == 0 ? [1.04, 2.2] : [-1.14, 1.30, 2.25]
             for offset in offsets {
-                taxi([start + 0.04, z + offset], [end - 0.06, z + offset], width: 0.25, to: paved)
+                taxi([start + 0.04, z + offset], [end - 0.06, z + offset], width: 0.25, to: taxiways)
                 for fraction in [0.05, 0.12, 0.32, 0.58, 0.81, 0.96] as [Float] {
                     let x = start + runway.length * fraction
-                    taxi([x, z], [x + (fraction < 0.5 ? 0.7 : -0.65), z + offset], width: 0.24, to: paved)
+                    taxi([x, z], [x + (fraction < 0.5 ? 0.7 : -0.65), z + offset], width: 0.24, to: taxiways)
                 }
             }
         }
         for (start, end) in [([-5.1, -22.2], [-5.1, -8.8]), ([13.3, -22.2], [13.3, -8.9]), ([-16.3, -5.5], [-16.3, 5.5]), ([-8.5, -5.6], [-8.5, 5.55]), ([3.4, -5.6], [3.4, 5.2]), ([19.0, -5.45], [19.0, 4.85])] as [(SIMD2<Float>, SIMD2<Float>)] {
-            taxi(start, end, width: 0.28, to: paved)
+            taxi(start, end, width: 0.28, to: taxiways)
         }
         paved.box([33.6, 0.012, 9.02], [2.05, 0.0063, -0.02], .apron)
         paved.box([20.25, 0.013, 3.55], [8.6, 0.007, 11.55], .apron)
@@ -457,13 +441,13 @@ enum AirportModels {
                 concourse.box([0.021, 0.009, long], [x + dx, 0.203, z], .roofSeam)
             }
         }
-        paved.install(on: root, label: "taxiways-and-apron")
+        paved.install(on: root, label: "apron-and-airfield-base")
+        taxiways.install(on: root, label: "taxiways", surfaceAxis: [1, 0], metersPerUnit: metersPerUnit, elevation: 0.021)
         concourse.install(on: root, label: "airport-context-buildings")
     }
 
     private static func taxi(_ start: SIMD2<Float>, _ end: SIMD2<Float>, width: Float, to paved: BatchSet) {
-        paved.line([start.x, 0.0116, start.y], [end.x, 0.0116, end.y], width: width, height: 0.011, .taxiPavement)
-        paved.line([start.x, 0.0178, start.y], [end.x, 0.0178, end.y], width: 0.010, height: 0.002, .taxiYellow)
+        AirfieldConstruction.taxiway([start * metersPerUnit, end * metersPerUnit], width: width * metersPerUnit, batch: paved)
     }
 
     private static func siteAtlas(for airport: Airport, plan: AirportSitePlan) -> AtlasModel {
@@ -483,7 +467,7 @@ enum AirportModels {
                 explodeOffset: [outward.x, lift, outward.y]
             )
         }
-        let siteParts = AirportSiteMeshes.makeParts(plan: plan, on: root)
+        let siteParts = AirportSiteMeshes.makeParts(plan: plan, on: root, airport: airport.iata.uppercased())
         let supplemental = AirportSiteCatalog.usesSupplementalRunways(for: airport)
         let runwayNote = plan.runways.isEmpty ? "" : supplemental
             ? "跑道依据 OpenStreetMap 绘制，部分尺寸为地图几何估算。"

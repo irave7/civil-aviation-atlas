@@ -1,6 +1,6 @@
 # 民航图鉴中国大陆 App Store 发布手册
 
-本地候选版本为 1.6（15），在现有 `com.aerodromeatlas.ipad` 应用记录下原生支持 iPhone 和 iPad，最低系统为 iOS 26 和 iPadOS 26。本候选版本尚未提交 App Store 审核。以下手续与验证由发布负责人在正式提交前留存结果。
+本地候选版本为 1.7（16），在现有 `com.aerodromeatlas.ipad` 应用记录下原生支持 iPhone 和 iPad，最低系统为 iOS 26 和 iPadOS 26。本候选版本尚未提交 App Store 审核。以下手续与验证由发布负责人在正式提交前留存结果。
 
 ## 1. 确认提交范围
 
@@ -9,6 +9,8 @@
 - 预制语音随包离线播放，播放页标注 AI 配音。语音互动使用点按问题和系统朗读，提供文字回答。当前时刻查询、航空气象、ADS-B 和机场实景不进入大陆审查功能。商店素材须展示审查配置实际提供的画面。
 - 此配置停用地球、地图、机场实景和场区三维场景，也停用实时航班接口和动态跳转。带精确坐标的目录、跑道和场区布局、高程及机场影像资源由打包配置排除。发布时核对目录、航线、客机模型和涂装的数据来源、授权及归属声明。截图和商店文案应展示此构建可操作的功能。[数据与素材署名](../NOTICE.md)
 - App Store Connect 针对同一 App 的 iOS 平台版本选择一个构建。销售范围调整的是各地区商店的供应情况。发布负责人须确认正式版本的共同功能范围和地区供应安排。同一版本选用本候选构建时，启用的其他地区也收到该构建。[Apple 构建选择](https://developer.apple.com/help/app-store-connect/manage-builds/choose-a-build-to-submit) · [Apple 地区供应范围](https://developer.apple.com/help/app-store-connect/manage-your-apps-availability/manage-availability-for-your-app-on-the-app-store/)
+
+- 1.7 的审查配置保留三款 Blender 客机。机场建筑外壳、内部模型与观察点索引应从包中排除。用 `Build/verify-device-product.sh` 检查审查配置的真机产物。正式送审前还需核对模型、合成语音及素材的再分发条件与标识，确认商店页面仅展示该配置可用的功能。当前开发预览使用标准配置。
 
 ## 2. 准备真实的运营资料
 

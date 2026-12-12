@@ -15,7 +15,8 @@ enum AircraftModels {
     }
 
     static func makeFlightExterior(aircraft: AircraftProfile, configuration: AircraftConfiguration,
-                                   livery: AircraftLivery) -> FlightAircraftExterior {
+                                   livery: AircraftLivery, detailed: Bool = true) -> FlightAircraftExterior {
+        if detailed, let imported = BlenderResources.exterior(aircraft, livery: livery) { return imported }
         let builder = AircraftBuilder(length: Float(aircraft.lengthM), span: Float(aircraft.wingspanM),
                                       configuration: configuration, palette: livery.palette, exteriorOnly: true)
         return builder.buildFlightExterior(variant: AircraftBuilder.Variant(aircraft.id))
@@ -27,81 +28,103 @@ final class FlightAircraftExterior {
     static let flapHingeName = "flight-flap-hinge"
     let root: Entity
 
-    @MainActor
-    private struct MovingPart {
-        let entity: Entity
-        let rest: Transform
-
-        init(_ entity: Entity) {
-            self.entity = entity
-            rest = entity.transform
-        }
-
-        func place(at target: Transform, animated: Bool, duration: TimeInterval) {
-            entity.stopAllAnimations(recursive: false)
-            if animated {
-                entity.move(to: target, relativeTo: entity.parent, duration: duration, timingFunction: .easeInOut)
-            } else {
-                entity.transform = target
-            }
-        }
-    }
-
-    private let flapHinges: [MovingPart]
-    private let gearHinges: [MovingPart]
+    let mainContact: SIMD3<Float>
+    private let flapHinges: [(Entity, Transform)]
+    private let spoilerHinges: [(Entity, Transform)]
+    private var previousSpoiler: Float = -1
+    private let gearHinges: [(pivot: Entity, axis: SIMD3<Float>, nose: Bool)]
+    private let fans: [Entity]
+    private let strobes: [Entity]
     private let flapTravel: Float
-    private var lastFlaps: FlightSimulation.Flaps?
-    private var lastGearDown: Bool?
-    private var wasAnimated = false
+    private var previousGear: Float = -1
+    private var previousFlap: Float = -1
+    private var previousFan: Float = -1
+    private var lit = false
 
     init(root: Entity, flaps: [Entity], landingGear: Entity, length: Float) {
         self.root = root
-        flapHinges = flaps.map(MovingPart.init)
+        flapHinges = flaps.map { ($0, $0.transform) }
+        spoilerHinges = root.children.flatMap { wing in
+            (0..<6).compactMap { index in
+                guard let hinge = wing.findEntity(named: "lift-dump-\(index)") else { return nil }
+                return (hinge, hinge.transform)
+            }
+        }
         flapTravel = max(0.30, min(1.30, length * 0.018))
-        // Collapse each assembly toward its own upper strut attachment, in place.
+        let footprint = landingGear.visualBounds(relativeTo: root)
+        mainContact = [footprint.max.x - min(0.65, length * 0.012), footprint.min.y, 0]
+        // Reparent in world space once, then rotate the unscaled wheel trucks about their attachments.
         gearHinges = Array(landingGear.children).map { assembly in
             let bounds = assembly.visualBounds(relativeTo: landingGear)
-            let pivot = SIMD3(bounds.center.x, bounds.max.y, bounds.center.z)
-            let hinge = Entity()
-            hinge.position = pivot
-            landingGear.addChild(hinge)
-            hinge.addChild(assembly, preservingWorldTransform: true)
-            return MovingPart(hinge)
+            let pivot = Entity()
+            pivot.position = [bounds.center.x, bounds.max.y, bounds.center.z]
+            landingGear.addChild(pivot)
+            pivot.addChild(assembly, preservingWorldTransform: true)
+            let nose = abs(bounds.center.z) < 0.35
+            let axis: SIMD3<Float> = nose ? [0, 0, -1] : [bounds.center.z > 0 ? 1 : -1, 0, 0]
+            return (pivot, axis, nose)
         }
+        var rotors: [Entity] = []
+        var lights: [Entity] = []
+        for part in root.children {
+            if let disk = part.findEntity(named: "flight-fan") {
+                let axle = Entity()
+                axle.position = disk.visualBounds(relativeTo: part).center
+                part.addChild(axle)
+                axle.addChild(disk, preservingWorldTransform: true)
+                rotors.append(axle)
+            }
+            if let tip = part.findEntity(named: "flight-nav") {
+                let flash = ModelEntity(mesh: .generateSphere(radius: max(0.15, length * 0.004)),
+                                        materials: [UnlitMaterial(color: .white)])
+                flash.position.x = 0.14
+                flash.isEnabled = false
+                tip.addChild(flash)
+                lights.append(flash)
+            }
+        }
+        fans = rotors
+        strobes = lights
     }
 
-    func update(flaps: FlightSimulation.Flaps, gearDown: Bool, animated: Bool) {
-        let settle = wasAnimated && !animated
-        if lastFlaps != flaps || settle {
-            let angle: Float
-            let extensionFraction: Float
-            switch flaps {
-            case .retracted: (angle, extensionFraction) = (0, 0)
-            case .takeoff: (angle, extensionFraction) = (15, 0.48)
-            case .landing: (angle, extensionFraction) = (36, 1)
-            }
+    func update(gear: Float, flap: Float, spoiler: Float, fan: Float = 0, clock: Double = 0) {
+        if previousFlap != flap {
+            let travel = flap * flapTravel
+            let angle = flap <= 0.48 ? 15 * flap / 0.48 : 15 + 21 * (flap - 0.48) / 0.52
             let rotation = simd_quatf(angle: -angle * .pi / 180, axis: [0, 0, 1])
-            let travel = extensionFraction * flapTravel
-            for hinge in flapHinges {
-                var target = hinge.rest
+            for (hinge, rest) in flapHinges {
+                var target = rest
                 target.translation += [travel, -travel * 0.20, 0]
                 target.rotation *= rotation
-                hinge.place(at: target, animated: animated && lastFlaps != nil, duration: 0.65)
+                hinge.transform = target
             }
-            lastFlaps = flaps
+            previousFlap = flap
         }
-        if lastGearDown != gearDown || settle {
+        if previousSpoiler != spoiler {
+            let rotation = simd_quatf(angle: spoiler * .pi / 4, axis: [0, 0, 1])
+            for (hinge, rest) in spoilerHinges { hinge.orientation = rest.rotation * rotation }
+            previousSpoiler = spoiler
+        }
+        if previousGear != gear {
             for hinge in gearHinges {
-                var target = hinge.rest
-                if !gearDown {
-                    target.scale *= 0.015
-                    target.translation.y += 0.20
-                }
-                hinge.place(at: target, animated: animated && lastGearDown != nil, duration: 0.9)
+                let t = min(1, max(0, (1 - gear - (hinge.nose ? 0 : 0.12)) / 0.88))
+                let eased = t * t * (3 - 2 * t)
+                hinge.pivot.orientation = simd_quatf(angle: eased * .pi * 0.55, axis: hinge.axis)
+                hinge.pivot.isEnabled = t < 1
             }
-            lastGearDown = gearDown
+            previousGear = gear
         }
-        wasAnimated = animated
+        if previousFan != fan {
+            let angle = simd_quatf(angle: 2 * .pi * fan, axis: [1, 0, 0])
+            for rotor in fans { rotor.orientation = angle }
+            previousFan = fan
+        }
+        let cycle = clock.truncatingRemainder(dividingBy: 1.35)
+        let flash = (0.85..<0.93).contains(cycle) || (1.03..<1.10).contains(cycle)
+        if flash != lit {
+            for lamp in strobes { lamp.isEnabled = flash }
+            lit = flash
+        }
     }
 }
 
@@ -574,6 +597,59 @@ private struct AircraftBuilder {
         entity.components.set(InputTargetComponent())
     }
 
+    /// Batch repeated pedestal keys, pedals and overhead controls by finish. These are
+    /// teaching shapes; the flight deck is not a type-certified instrument panel.
+    private func flightDeckDetails(_ entity: Entity, seatX: Float, dashX: Float, floor: Float, width: Float, engines: Int) {
+        var dark = Mesh(), bright = Mesh(), light = Mesh()
+        let panelX = seatX - min(0.42, (seatX - dashX) * 0.3)
+        let overheadY = floor + 1.53
+        dark.box(center: p(panelX, overheadY, 0), size: [0.68, 0.068, 0.54])
+        for row in 0..<6 {
+            for column in 0..<5 {
+                let x = panelX + Float(row) * 0.095 - 0.24
+                let z = Float(column - 2) * 0.087
+                light.box(center: p(x, overheadY - 0.04, z), size: [0.066, 0.017, 0.052])
+                bright.box(center: p(x, overheadY - 0.058, z), size: [0.019, 0.024, 0.018])
+            }
+        }
+        let pedestal = seatX + 0.025
+        dark.box(center: p(pedestal, floor + 0.60, 0), size: [0.59, 0.054, 0.342])
+        for throttle in 0..<engines {
+            let z = (Float(throttle) - Float(engines - 1) / 2) * 0.305 / Float(engines)
+            light.box(center: p(pedestal, floor + 0.71, z), size: [0.032, 0.21, 0.024])
+            dark.box(center: p(pedestal, floor + 0.815, z), size: [0.073, 0.055, 0.26 / Float(engines)])
+            bright.box(center: p(pedestal + 0.038, floor + 0.818, z), size: [0.008, 0.026, 0.112 / Float(engines)])
+        }
+        for side: Float in [-1, 1] {
+            let z = width * 0.25 * side
+            for offset: Float in [-0.094, 0.094] {
+                dark.box(center: p(dashX + 0.32, floor + 0.17, z + offset), size: [0.08, 0.18, 0.123])
+                light.box(center: p(dashX + 0.362, floor + 0.20, z + offset), size: [0.012, 0.07, 0.10])
+            }
+            for index in 0..<8 {
+                let x = pedestal + Float(index / 4) * 0.052 + 0.15
+                light.box(center: p(x, floor + 0.636, side * (0.025 + Float(index % 4) * 0.037)),
+                          size: [0.033, 0.022, 0.024])
+            }
+            dark.box(center: p(seatX - 0.12, floor + 0.63, z + side * 0.284), size: [0.35, 0.07, 0.056])
+        }
+        entity.addChild(dark.entity(carbon))
+        entity.addChild(bright.entity(accentPaint))
+        entity.addChild(light.entity(metal))
+    }
+
+    private func seatDetails(_ shell: inout Mesh, _ trim: inout Mesh, x: Float, floor: Float,
+                             z: Float, width: Float, depth: Float) {
+        for side: Float in [-1, 1] {
+            shell.box(center: p(x, floor + 0.594, z + width * 0.45 * side), size: [depth * 0.92, 0.058, width * 0.074])
+            trim.box(center: p(x + depth * 0.16, floor + 0.53, z + width * 0.45 * side),
+                     size: [0.046, 0.124, width * 0.055])
+        }
+        let rear = x + depth * 0.45 + 0.072
+        shell.box(center: p(rear, floor + 0.696, z), size: [0.025, 0.224, width * 0.64])
+        trim.box(center: p(rear + 0.017, floor + 0.79, z), size: [0.014, 0.046, width * 0.14])
+    }
+
     private func cockpit() -> AtlasPart {
         let entity = Entity()
         shape(entity, [4.5, 0.13, 3.10], 5.0, -0.72, 0, Finish(color: cabinFloor))
@@ -592,6 +668,7 @@ private struct AircraftBuilder {
                 shape(entity, [0.047, 0.042, 0.24], 4.21, 0.33, screenZ, accentPaint)
             }
         }
+        flightDeckDetails(entity, seatX: 5.75, dashX: 4.01, floor: -0.72, width: 3, engines: 2)
         return part("cockpit", "驾驶舱", "gauge.with.dots.needle.50percent", "两席主驾驶位置、仪表屏、中央操纵台与侧杆为布局示意。",
                     entity: entity, focus: p(5.3, 0.15), distance: 9.8, bounds: [4.4, 2.2, 3.7], explode: [-6, 5.5, 0], interiorOnly: true)
     }
@@ -630,6 +707,7 @@ private struct AircraftBuilder {
                         cushions.box(center: p(x, -0.35, z), size: [seatLength, 0.15, width * 0.87])
                         cushions.box(center: p(x + seatLength * 0.48, 0.04, z), size: [0.15, 0.81, width * 0.88])
                         accents.box(center: p(x + seatLength * 0.48, 0.42, z), size: [0.18, 0.17, width * 0.66])
+                        seatDetails(&frames, &accents, x: x, floor: -0.72, z: z, width: width, depth: seatLength)
                         if berths <= 4 {
                             frames.box(center: p(x + 0.05, -0.15, z - width * 0.53), size: [seatLength * 1.32, 0.78, 0.075])
                         }
@@ -721,6 +799,51 @@ private struct AircraftBuilder {
         hinge.addChild(blade, preservingWorldTransform: true)
     }
 
+    /// Each panel follows the actual chord, sweep and dihedral mesh of this family.
+    /// The hinge at its forward edge stays fixed when the trailing edge rises.
+    private func spoilerBank(_ profiles: [WingStation], id: String, side: Float,
+                             position: (WingStation, Float, Float) -> Point) -> AtlasPart {
+        let group = Entity()
+        for index in 0..<6 {
+            let i = 1 + index / 2
+            let a = profiles[i], b = profiles[i + 1]
+            let begin = Float(index % 2) * 0.5 + 0.009
+            func vertex(_ u: Float, _ chord: Float) -> Point {
+                let start = position(a, chord, 1)
+                let end = position(b, chord, 1)
+                return start + (end - start) * u + [0, 0.026, 0]
+            }
+            let first = vertex(begin, 0.625), last = vertex(begin + 0.482, 0.625)
+            let edge = simd_normalize((last - first) * side)
+            let hinge = Entity()
+            hinge.name = "lift-dump-\(index)"
+            hinge.position = (first + last) / 2
+            hinge.orientation = simd_quatf(from: [0, 0, 1], to: edge)
+            var panel = Mesh()
+            for k in 0..<4 {
+                let x = 0.625 + Float(k) * 0.038
+                let corners = [vertex(begin, x), vertex(begin, x + 0.038),
+                               vertex(begin + 0.482, x + 0.038), vertex(begin + 0.482, x)]
+                let lower = corners.map { $0 - Point(0, 0.022, 0) }
+                panel.face(corners, normal: [0, 1, 0])
+                panel.face(lower, normal: [0, -1, 0])
+                for j in [0, 1, 2, 3] where (j != 1 || k == 3) && (j != 3 || k == 0) {
+                    let n = (j + 1) % 4
+                    let normal = simd_normalize(simd_cross(corners[n] - corners[j], Point(0, 1, 0))) * side
+                    panel.face([corners[j], lower[j], lower[n], corners[n]], normal: normal)
+                }
+            }
+            group.addChild(hinge)
+            let blade = panel.entity(controlFinish)
+            group.addChild(blade)
+            hinge.addChild(blade, preservingWorldTransform: true)
+        }
+        let box = group.visualBounds(relativeTo: group)
+        return part(id + "-spoilers", "扰流板", "rectangle.split.3x1", "机翼上表面的活动板。着陆滑跑时它们抬起，机翼升力减小，机轮承担更多重量。面板数量与角度为教学示意。",
+                    entity: group, focus: box.center, distance: max(6, span * 0.62),
+                    bounds: box.extents + [0, 0.12, 0], explode: [0.2, 3.6, 1.1 * side])
+    }
+
     private func wing(side: Float) -> AtlasPart {
         let entity = Entity()
         let identifier = side < 0 ? "wing-right" : "wing-left"
@@ -761,13 +884,15 @@ private struct AircraftBuilder {
         winglet.addChild(airfoil(wingletProfile, finish: primaryPaint, position: position))
         let navigation = ModelEntity(mesh: .generateSphere(radius: 0.13), materials: [UnlitMaterial(color: side < 0 ? .systemGreen : .systemRed)])
         navigation.position = p(49.25, 3.32, (tip - 0.06) * side)
+        navigation.name = "flight-nav"
         winglet.addChild(navigation)
         let wingletPart = part(identifier + "-tip", "翼梢小翼", "arrow.up.right", "向外扫掠并上翘的翼梢减弱翼尖涡流。航行灯为右绿左红。",
                                entity: winglet, focus: p(47.3, 2.3, (tip - 1.85) * side), distance: 10, bounds: [7.7, 3.0, 4.8], explode: [0.7, 3, 6 * side])
-        for child in [flapsPart, outerPart, wingletPart] { entity.addChild(child.entity) }
-        return part(identifier, wingLabel, "airplane", "后掠翼采用渐变翼型和上翘翼梢。可单独查看襟翼、副翼与翼梢小翼。",
+        let spoilers = spoilerBank(profiles, id: identifier, side: side, position: position)
+        for child in [flapsPart, outerPart, spoilers, wingletPart] { entity.addChild(child.entity) }
+        return part(identifier, wingLabel, "airplane", "后掠翼采用渐变翼型和上翘翼梢。可单独查看襟翼、副翼、扰流板与翼梢小翼。",
                     entity: entity, focus: p(36, 0, 15.9 * side), distance: 51, bounds: [22, 2.0, 23],
-                    explode: [0, 0.7, 10.4 * side], children: [flapsPart, outerPart, wingletPart],
+                    explode: [0, 0.7, 10.4 * side], children: [flapsPart, outerPart, spoilers, wingletPart],
                     size: "全机翼展 \(span.formatted(.number.precision(.fractionLength(2)))) m")
     }
 
@@ -808,6 +933,7 @@ private struct AircraftBuilder {
         shell.addChild(nozzle)
         if exteriorOnly {
             entity.addChild(shell)
+            fan.name = "flight-fan"
             entity.addChild(fan)
             return part(identifier, side < 0 ? "右发动机" : "左发动机", "fanblades.fill", "Rolls-Royce Trent XWB",
                         entity: entity, focus: p(x + 3, y, z), distance: 16)
@@ -946,9 +1072,47 @@ private struct AircraftBuilder {
                     entity: entity, focus: p(24.3, -3.3), distance: 39, explode: [0, -6.7, 0], children: [frontPart, leftPart, rightPart])
     }
 
+    /// Lathed sidewalls with two circumferential tread grooves, a recessed wheel
+    /// face and regularly spaced hub openings. The axle is the local Z axis.
+    private func wheel(_ group: Entity, x: Float, y: Float, z: Float, radius: Float, width: Float, side: Float) {
+        let center = p(x, y, z)
+        let segments = exteriorOnly ? 20 : 36
+        let profile: [(Float, Float)] = [(-0.50, 0.48), (-0.53, 0.75), (-0.46, 0.94), (-0.34, 1),
+            (-0.19, 1), (-0.18, 0.965), (-0.13, 0.965), (-0.12, 1), (0.12, 1),
+            (0.13, 0.965), (0.18, 0.965), (0.19, 1), (0.34, 1), (0.46, 0.94),
+            (0.53, 0.75), (0.50, 0.48)]
+        var rubber = Mesh(), rim = Mesh()
+        func vertex(_ angle: Float, _ offset: Float, _ r: Float) -> Point {
+            center + Point(cos(angle) * radius * r, sin(angle) * radius * r, offset * width * side)
+        }
+        for index in 0..<segments {
+            let angle = 2 * Float.pi / Float(segments)
+            let a = Float(index) * angle, b = a + angle
+            for (left, right) in zip(profile, profile.dropFirst()) {
+                let normal = Point(cos(a + angle / 2) * width * (right.0 - left.0),
+                                   sin(a + angle / 2) * width * (right.0 - left.0),
+                                   radius * (left.1 - right.1) * side)
+                rubber.face([vertex(a, left.0, left.1), vertex(b, left.0, left.1),
+                             vertex(b, right.0, right.1), vertex(a, right.0, right.1)], normal: simd_normalize(normal))
+            }
+            let outward = Point(0, 0, side)
+            rim.face([vertex(a, 0.555, 0.439), vertex(a, 0.54, 0.54),
+                      vertex(b, 0.54, 0.54), vertex(b, 0.555, 0.439)], normal: outward)
+            if !exteriorOnly && index % 3 == 0 {
+                rubber.face([vertex(a, 0.525, 0.25), vertex(a, 0.525, 0.4),
+                             vertex(b, 0.525, 0.4), vertex(b, 0.525, 0.25)], normal: outward)
+            }
+        }
+        line(group, center - [0, 0, width * 0.515], center + [0, 0, width * 0.515], radius: radius * 0.515, color: metal.color)
+        line(group, center + [0, 0, width * 0.48 * side], center + [0, 0, width * 0.66 * side],
+             radius: radius * 0.19, color: carbon.color)
+        group.addChild(rubber.entity(Finish(color: Self.color(0.042, 0.047, 0.054), roughness: 0.9)))
+        group.addChild(rim.entity(wingFinish))
+    }
+
     private func wheelTruck(x: Float, z: Float, front: Bool) -> Entity {
         let entity = Entity()
-        let y: Float = front ? -4.93 : -4.84
+        let y: Float = front ? -5.10 : -4.84
         let radius: Float = front ? 0.44 : 0.70
         let axleHalf: Float = front ? 0.56 : 0.96
         let axles = front ? [x] : [x - 0.81, x + 0.81]
@@ -963,11 +1127,7 @@ private struct AircraftBuilder {
             for side: Float in [1, -1] {
                 let centerZ = z + axleHalf * 0.78 * side
                 let width: Float = front ? 0.31 : 0.43
-                line(entity, p(axle, y, centerZ - width / 2), p(axle, y, centerZ + width / 2), radius: radius,
-                     color: Self.color(0.04, 0.05, 0.065))
-                let hubZ = centerZ + (width / 2 + 0.035) * side
-                line(entity, p(axle, y, hubZ - 0.055), p(axle, y, hubZ + 0.055), radius: radius * 0.53, color: metal.color)
-                line(entity, p(axle, y, hubZ - 0.071), p(axle, y, hubZ + 0.071), radius: radius * 0.24, color: carbon.color)
+                wheel(entity, x: axle, y: y, z: centerZ, radius: radius, width: width, side: side)
             }
         }
         return entity
@@ -1293,6 +1453,8 @@ private extension AircraftBuilder {
                 shape(entity, [0.051, 0.026, cabWidth * 0.07], nose * 0.53 + 0.16, floor + 0.85, (0.16 + Float(display) * 0.27) * side, accentPaint)
             }
         }
+        flightDeckDetails(entity, seatX: nose * 0.81, dashX: nose * 0.53, floor: floor, width: cabWidth,
+                          engines: spec.fourEngines ? 4 : 2)
         return part("cockpit", "驾驶舱", "gauge.with.dots.needle.50percent", "驾驶座席、仪表屏与中央操作台的空间示意。",
                     entity: entity, focus: p(nose * 0.73, floor + 0.69), distance: max(6, nose * 1.2), bounds: [nose * 0.7, 1.65, cabWidth],
                     explode: [-4, 4.3, 0], interiorOnly: true)
@@ -1340,6 +1502,7 @@ private extension AircraftBuilder {
                             cushions.box(center: p(x, floor + 0.41, z), size: [depth, 0.16, seatPitch * 0.85])
                             cushions.box(center: p(x + depth * 0.42, floor + 0.71, z), size: [0.12, 0.74, seatPitch * 0.84])
                             headrests.box(center: p(x + depth * 0.42, floor + 1.12, z), size: [0.15, 0.16, seatPitch * 0.67])
+                            seatDetails(&frames, &headrests, x: x, floor: floor, z: z, width: seatPitch, depth: depth)
                             if berthCount <= 4 && spec.width > 4.3 {
                                 frames.box(center: p(x, floor + 0.57, z - seatPitch * 0.46), size: [depth * 1.27, 0.64, 0.06])
                             }
@@ -1455,6 +1618,7 @@ private extension AircraftBuilder {
         }
         let lamp = ModelEntity(mesh: .generateSphere(radius: 0.095), materials: [UnlitMaterial(color: side < 0 ? .systemGreen : .systemRed)])
         lamp.position = p(tipEnd.front + swept * 0.65, tipEnd.height + tipHeight * 0.20, (half - 0.37) * side)
+        lamp.name = "flight-nav"
         tip.addChild(lamp)
         let flapCenter = flapProfiles[2]
         let aileronCenter = aileronProfiles[1]
@@ -1475,10 +1639,11 @@ private extension AircraftBuilder {
         let tipPart = part(id + "-tip", tipLabel, "arrow.up.right", "不同机型采用不同翼尖构形。航行灯为右绿左红。",
                            entity: tip, focus: p(tipEnd.front + swept * 0.60, tipEnd.height + tipHeight * 0.44, (half - 0.5) * side),
                            distance: max(6, half * 0.31), bounds: [swept + 2.9, tipHeight + 1.35, half - tipEnd.span + 1.8], explode: [0.6, 2.3, side * 4.2])
-        let children = [flapPart, aileronPart, tipPart]
+        let spoilers = spoilerBank(profiles, id: id, side: side, position: wingPosition)
+        let children = [flapPart, aileronPart, spoilers, tipPart]
         for child in children { entity.addChild(child.entity) }
         let center = profiles[3]
-        return part(id, side < 0 ? "右机翼" : "左机翼", "airplane", "后掠机翼带有可独立查看的襟翼、副翼与翼尖。",
+        return part(id, side < 0 ? "右机翼" : "左机翼", "airplane", "后掠机翼带有可独立查看的襟翼、副翼、扰流板与翼尖。",
                     entity: entity, focus: p((center.front + center.rear) / 2, center.height, center.span * side), distance: half * 1.66,
                     bounds: [length * 0.33, 2.1, half * 0.75], explode: [0, 0.6, side * 8],
                     children: children, size: "全机翼展 \(span.formatted(.number.precision(.fractionLength(2)))) m")
@@ -1540,6 +1705,7 @@ private extension AircraftBuilder {
         fan.addChild(tube([ring(0.052, 0.03), ring(0.105, 0.15), ring(0.23, 0.19)], z: z, slices: 30, finish: carbon))
         if exteriorOnly {
             entity.addChild(shell)
+            fan.name = "flight-fan"
             entity.addChild(fan)
             return part(id, label, "fanblades.fill", spec.engineName,
                         entity: entity, focus: p(x + size * 0.49, y, z), distance: max(9, size * 2.16))
@@ -1678,10 +1844,7 @@ private extension AircraftBuilder {
             line(assembly, p(station, hubY, z - cross), p(station, hubY, z + cross), radius: radius * 0.19, color: metal.color)
             for side: Float in [1, -1] {
                 let centralZ = z + cross * 0.83 * side
-                line(assembly, p(station, hubY, centralZ - width / 2), p(station, hubY, centralZ + width / 2),
-                     radius: radius, color: Self.color(0.045, 0.052, 0.064))
-                let outward = centralZ + width * 0.54 * side
-                line(assembly, p(station, hubY, outward - 0.038), p(station, hubY, outward + 0.038), radius: radius * 0.55, color: metal.color)
+                wheel(assembly, x: station, y: hubY, z: centralZ, radius: radius, width: width, side: side)
             }
         }
         return assembly

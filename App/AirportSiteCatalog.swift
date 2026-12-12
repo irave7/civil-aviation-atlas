@@ -125,6 +125,7 @@ struct AirportSiteCatalog: Decodable {
         let original = bundled?.airports[airport.id] ?? []
         let additional = buildingCatalog?.airports[airport.id] ?? []
         let features = original + additional
+        let strips = runways(for: airport)
         return AirportSitePlan(
             features: features.compactMap { feature in
                 let points = feature.points.compactMap { pair -> SIMD2<Float>? in
@@ -133,9 +134,13 @@ struct AirportSiteCatalog: Decodable {
                 }
                 let minimum = feature.area ? 3 : feature.kind == .tower ? 1 : 2
                 guard points.count >= minimum else { return nil }
+                // Supplemental building detections sometimes trace painted pavement or shadows.
+                // Exclude these conflicts in the presentation layer; preserve the source catalogue.
+                if feature.kind == .building, feature.provenance == "overture",
+                   strips.contains(where: { $0.overlapsSupplement(points) }) { return nil }
                 return AirportSitePlan.Feature(source: feature, points: points)
             },
-            runways: runways(for: airport),
+            runways: strips,
             hasOpenStreetMapData: !original.isEmpty || additional.contains { $0.provenance != "overture" },
             hasOvertureData: additional.contains { $0.provenance == "overture" }
         )
@@ -242,6 +247,24 @@ struct AirportSitePlan {
         let width: Float
         let widthVerified: Bool
         let approximatePlacement: Bool
+
+        func overlapsSupplement(_ footprint: [SIMD2<Float>]) -> Bool {
+            guard !approximatePlacement, !footprint.isEmpty else { return false }
+            let radians = bearing * .pi / 180
+            let forward = SIMD2<Float>(sin(radians), -cos(radians))
+            let side = SIMD2<Float>(-forward.y, forward.x)
+            let padding = 15 / AirportSiteCatalog.metersPerUnit
+            let limit = SIMD2<Float>(length, width) * 0.5 + SIMD2(repeating: padding)
+            var low = SIMD2<Float>(repeating: .greatestFiniteMagnitude)
+            var high = -low
+            for point in footprint {
+                let delta = point - center
+                let local = SIMD2(simd_dot(delta, forward), simd_dot(delta, side))
+                low = simd_min(low, local)
+                high = simd_max(high, local)
+            }
+            return low.x <= limit.x && high.x >= -limit.x && low.y <= limit.y && high.y >= -limit.y
+        }
 
         var ends: [SIMD2<Float>] {
             let angle = bearing * .pi / 180

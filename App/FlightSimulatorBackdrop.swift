@@ -8,7 +8,7 @@ import UIKit
 @MainActor
 struct FlightSimulatorBackdrop: View {
     enum Viewpoint: Equatable {
-        case cockpit, exterior
+        case cockpit, exterior(FlightChaseCamera)
     }
 
     let pose: FlightGroundPose
@@ -37,7 +37,6 @@ private struct FlightSimulatorTerrainMap: UIViewRepresentable {
     let viewpoint: FlightSimulatorBackdrop.Viewpoint
     let onReady: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -51,12 +50,12 @@ private struct FlightSimulatorTerrainMap: UIViewRepresentable {
         map.showsCompass = false
         map.showsScale = false
         map.delegate = context.coordinator
-        context.coordinator.update(frame, on: map, reduceMotion: reduceMotion, onReady: onReady)
+        context.coordinator.update(frame, on: map, onReady: onReady)
         return map
     }
 
     func updateUIView(_ map: MKMapView, context: Context) {
-        context.coordinator.update(frame, on: map, reduceMotion: reduceMotion, onReady: onReady)
+        context.coordinator.update(frame, on: map, onReady: onReady)
     }
 
     static func dismantleUIView(_ map: MKMapView, coordinator: Coordinator) {
@@ -80,10 +79,17 @@ private struct FlightSimulatorTerrainMap: UIViewRepresentable {
             let isCockpit = viewpoint == .cockpit
             // Keep airport terrain wide enough to stay within the useful detail of the imagery.
             let eyeHeight = isCockpit ? max(95, height + 18) : max(180, height + 65)
-            let tilt = isCockpit ? 67 - 4 * high : 53 - 8 * high
+            let offset: Double
+            let tilt: Double
+            switch viewpoint {
+            case .cockpit:
+                offset = 0
+                tilt = 67 - 4 * high
+            case .exterior(let angle):
+                offset = angle.azimuth
+                tilt = min(67, max(10, 90 - angle.elevation))
+            }
             let radians = tilt * .pi / 180
-            // Match the rightward route bearing shown by the chase-camera aircraft model.
-            let offset: Double = isCockpit ? 0 : -41
             let course = (pose.heading + offset).truncatingRemainder(dividingBy: 360)
             heading = course < 0 ? course + 360 : course
             pitch = CGFloat(tilt)
@@ -119,17 +125,15 @@ private struct FlightSimulatorTerrainMap: UIViewRepresentable {
         private var updateTask: Task<Void, Never>?
         private var onReady: (() -> Void)?
         private var ready = false
-        private var reduceMotion = false
 
-        fileprivate func update(_ next: TerrainFrame, on map: MKMapView, reduceMotion: Bool,
+        fileprivate func update(_ next: TerrainFrame, on map: MKMapView,
                                 onReady: @escaping () -> Void) {
             self.onReady = onReady
-            self.reduceMotion = reduceMotion
             pendingFrame = next
             guard updateTask == nil, lastFrame.map({ next.differs(from: $0) }) ?? true else { return }
 
             // Give the initial scene a chance to render before following a running simulation.
-            let interval: Duration = !ready ? .milliseconds(720) : .milliseconds(reduceMotion ? 500 : 280)
+            let interval: Duration = !ready ? .milliseconds(480) : .milliseconds(66)
             let deadline = lastApplied.map { $0 + interval } ?? clock.now
             guard deadline > clock.now else {
                 applyFrame(on: map)
@@ -157,13 +161,11 @@ private struct FlightSimulatorTerrainMap: UIViewRepresentable {
             pendingFrame = nil
             let previous = lastFrame
             guard previous.map({ next.differs(from: $0) }) ?? true else { return }
-            let nearby = previous.map {
-                next.movedMeters(from: $0) < max(800, $0.distance * 1.2)
-                    && abs(next.center.longitude - $0.center.longitude) < 180
-            } ?? false
+
             lastFrame = next
             lastApplied = clock.now
-            map.setCamera(next.camera, animated: ready && !reduceMotion && nearby)
+            // Camera frames are already interpolated. A second MapKit easing pass lags behind the runway.
+            map.setCamera(next.camera, animated: false)
         }
 
         func mapViewDidFinishRenderingMap(_ mapView: MKMapView, fullyRendered: Bool) {

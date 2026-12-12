@@ -14,6 +14,15 @@ struct AtlasModel {
     var stageGroundY: Float? = nil
 }
 
+struct AtlasInteriorView {
+    let title: String
+    let target: SIMD3<Float>
+    let azimuth: Float
+    let elevation: Float
+    let distance: Float
+    var lining: Entity? = nil
+}
+
 struct AtlasPart: Identifiable {
     let id: String
     let label: String
@@ -29,6 +38,7 @@ struct AtlasPart: Identifiable {
     var children: [AtlasPart] = []
     var sizeText: String? = nil
     var interiorOnly = false
+    var interiorView: AtlasInteriorView? = nil
 
     var hierarchy: [AtlasPart] { [self] + children.flatMap(\.hierarchy) }
 }

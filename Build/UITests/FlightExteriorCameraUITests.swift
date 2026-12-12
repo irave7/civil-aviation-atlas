@@ -7,6 +7,83 @@ final class FlightExteriorCameraUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    #if !MAINLAND_DISTRIBUTION
+    func testPausedClimbRotation() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
+                               "-atlas.qa.flight", "climb"]
+        app.launch()
+        XCUIDevice.shared.orientation = .portrait
+        let exterior = item("simulator-exterior-view", in: app)
+        wait(for: "暂停爬升场景就绪", timeout: 30) {
+            exterior.exists && exterior.label.contains("三维机场") && exterior.value as? String != "正在载入三维模型"
+        }
+        let zoom = app.buttons["simulator-exterior-zoom"]
+        // Start both contacts within the stage, away from the adjacent scrolling controls.
+        exterior.pinch(withScale: 3.2, velocity: 2)
+        wait(for: "近景加载完成") { zoom.value as? String == "1.18" }
+        exterior.pinch(withScale: 0.25, velocity: -1.5)
+        wait(for: "使用远景") { zoom.value as? String == "0.72" }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        wait(for: "横屏画面保持远景") { app.frame.width > app.frame.height && zoom.value as? String == "0.72" }
+        let settled = expectation(description: "横屏场景稳定")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { settled.fulfill() }
+        wait(for: [settled], timeout: 5)
+        XCTAssertTrue(app.frame.insetBy(dx: -1, dy: -1).contains(exterior.frame))
+        screenshot("暂停爬升 · 横屏远景")
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    func testFinalApproachAndLanding() {
+        let app = XCUIApplication()
+        for (stage, title) in [("approach", "北京首都 · 五边进近"), ("flare", "北京首都 · 拉平"), ("touchdown", "北京首都 · 接地减速")] {
+            app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
+                                   "-atlas.qa.flight", stage, "-atlas.qa.full", "YES"]
+            app.launch()
+            let exterior = item("simulator-exterior-view", in: app)
+            wait(for: title, timeout: 35) {
+                exterior.exists && exterior.label.contains("三维机场") && exterior.value as? String == "起落架放下"
+            }
+            let settled = expectation(description: "机外镜头就绪")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { settled.fulfill() }
+            wait(for: [settled], timeout: 4)
+            screenshot(title)
+            app.terminate()
+        }
+    }
+
+    func testRunwayCheckpointAndCameraControls() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
+                               "-atlas.qa.flight", "rotation", "-atlas.qa.full", "YES"]
+        app.launch()
+        let exterior = item("simulator-exterior-view", in: app)
+        wait(for: "跑道和飞机三维场景就绪", timeout: 30) {
+            exterior.exists && exterior.label.contains("三维机场") && exterior.value as? String == "起落架放下"
+        }
+        screenshot("虹桥 · 抬轮")
+        let orbit = app.buttons["simulator-orbit"].firstMatch
+        tap(orbit, description: "打开机外镜头菜单")
+        tap(app.buttons["机尾追踪"].firstMatch, description: "切到机尾")
+        wait(for: "机尾追踪已选中") { orbit.value as? String == "机尾追踪" }
+        let point = exterior.coordinate(withNormalizedOffset: CGVector(dx: 0.68, dy: 0.49))
+        let other = exterior.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.66))
+        // Wait for the preset to finish interpolating before collecting the comparison view.
+        let settled = expectation(description: "机尾视角稳定")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { settled.fulfill() }
+        wait(for: [settled], timeout: 4)
+        screenshot("虹桥 · 沿跑道追踪")
+        point.press(forDuration: 0.20, thenDragTo: other)
+        screenshot("虹桥 · 手动镜头")
+        wait(for: "手指环绕") { orbit.value as? String == "自由环绕" }
+        exterior.doubleTap()
+        wait(for: "双击返回跟拍") { orbit.value as? String == "自动跟拍" }
+        tap(app.buttons["simulator-immersive-hold"], description: "展开视图中继续飞行")
+        wait(for: "离地后收轮", timeout: 30) { exterior.value as? String == "起落架收起" }
+        screenshot("虹桥 · 正爬升")
+    }
+    #endif
+
     func testExteriorAircraftAndTerrainRemainVisibleAfterRotation() {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
@@ -34,6 +111,18 @@ final class FlightExteriorCameraUITests: XCTestCase {
         wait(for: "全屏飞行") { expand.label == "显示飞行面板" && !app.buttons["exploration-simulator-start"].exists }
         assertView(exterior: exterior, telemetry: telemetry, in: app)
         screenshot("三维机场 · 横屏全景")
+        let orbit = app.buttons["simulator-orbit"].firstMatch
+        tap(orbit, description: "打开机外镜头菜单")
+        tap(app.buttons["机头迎视"].firstMatch, description: "切换机头迎视")
+        wait(for: "预设机头镜头生效") { orbit.value as? String == "机头迎视" }
+        screenshot("机头迎视 · 发动机和起落架")
+        let from = exterior.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.44))
+        let to = exterior.coordinate(withNormalizedOffset: CGVector(dx: 0.32, dy: 0.64))
+        from.press(forDuration: 0.1, thenDragTo: to)
+        wait(for: "手指环绕锁定机外镜头") { orbit.value as? String == "自由环绕" }
+        screenshot("三维机场 · 自由环绕")
+        exterior.doubleTap()
+        wait(for: "双击返回自动跟拍") { orbit.value as? String == "自动跟拍" }
         tap(expand, description: "恢复飞行面板")
         wait(for: "恢复航程面板") { app.buttons["exploration-simulator-start"].exists }
 

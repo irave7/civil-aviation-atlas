@@ -14,6 +14,9 @@ xcuserdata/
 /Build/*
 !/Build/App.xcconfig
 !/Build/Checks/
+!/Build/blender-airport.py
+!/Build/blender-aircraft.py
+!/Build/blender-flight.py
 !/Build/MainlandReview.xcconfig
 !/Build/prepare-mainland-catalog.py
 !/Build/prepare-flight-effects.py

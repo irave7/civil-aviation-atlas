@@ -45,15 +45,18 @@ struct ModelWorkspace: View {
     @State private var isolateSelection = true
     @State private var showParts: Bool
     @State private var partsSheet = false
+    @State private var readingGuide = false
     @State private var showGestures = false
     @State private var bottomControlsHeight: CGFloat = 0
     @State private var controlFrames: [CGRect] = []
     @State private var measuring = false
+    @State private var inspectingInterior = false
     @State private var measurePoints: [SIMD3<Float>] = []
     @State private var separation = ModelWorkspace.defaultSeparation
     @State private var transparency = 0.28
     @State private var target: SIMD3<Float>
     @State private var distance: Float
+    @State private var partFraming: Float = 1
     @State private var azimuth: Float = -0.53
     @State private var elevation: Float = 0.56
     @State private var sceneTransition = 0
@@ -123,7 +126,7 @@ struct ModelWorkspace: View {
             .sheet(isPresented: $partsSheet) {
                 NavigationStack {
                     inspector()
-                        .navigationTitle("模型部件")
+                        .navigationTitle(readingGuide ? "部件详解" : "模型部件")
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
@@ -153,7 +156,8 @@ struct ModelWorkspace: View {
     private func stage(isWide: Bool) -> some View {
         GeometryReader { viewport in
             let aspect = Float(viewport.size.width / max(1, viewport.size.height))
-            let distanceFit = min(2.6, max(1, 1.16 / max(0.1, aspect)))
+            // The ruler, drag sensitivity and camera must all use the same physical distance.
+            let distanceFit: Float = inspectingInterior ? 1 : min(2.6, max(1, 1.16 / max(0.1, aspect))) * partFraming
             let shortStage = isPhone && viewport.size.height < 320 && viewport.size.width >= 400
             let padding = shortStage ? 8.0 : Self.stageControlPadding
             let horizontalPadding: CGFloat = isWide && !isPhone ? 22 : 14
@@ -168,6 +172,17 @@ struct ModelWorkspace: View {
                     : AtlasModelStage.backdrop)
                     .allowsHitTesting(false)
                 renderSurface(distanceFit: distanceFit, centerLift: centerLift)
+                if inspectingInterior || (model.stageSurface != .studio && activePart != nil) {
+                    LinearGradient(stops: [
+                        .init(color: palette.stage.opacity(0.82), location: 0),
+                        .init(color: palette.stage.opacity(inspectingInterior ? 0.48 : 0.36), location: 0.14),
+                        .init(color: .clear, location: 0.29),
+                        .init(color: .clear, location: 0.70),
+                        .init(color: palette.stage.opacity(0.72), location: 1)
+                    ], startPoint: .top, endPoint: .bottom)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
                 touchSurface(distanceFit: distanceFit, controlPadding: padding)
                     .zIndex(1)
                 VStack(spacing: 0) {
@@ -182,10 +197,13 @@ struct ModelWorkspace: View {
             }
             .overlay(alignment: .bottomLeading) {
                 if measuring || mode == .exploded || mode == .xray {
+                    // The compact readout can sit outside the gesture area. Leave the
+                    // slider itself inside it so two controls still fit on narrow screens.
                     let leading = max(horizontalPadding, clearCanvas.minX - (shortStage ? 20 : 0)) + 1
+                    let readoutInset = hasSplitZoom ? max(horizontalPadding, leading - 20) : leading
                     floatingModelControls(compact: shortStage)
                         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: mode)
-                        .padding(.leading, leading)
+                        .padding(.leading, readoutInset)
                         .padding(.trailing, shortStage ? horizontalPadding : leading)
                         .padding(.bottom, max(bottomControlsHeight + padding + 6, viewport.size.height - clearCanvas.maxY + 1))
                 }
@@ -202,7 +220,11 @@ struct ModelWorkspace: View {
     private func renderSurface(distanceFit: Float, centerLift: Float) -> some View {
         let viewAzimuth = azimuth
         let viewElevation = elevation
+        // Interior cameras are placed at a physical height inside a closed space.
+        // Screen-fitting the whole part here can move the camera through a wall.
+        let closeUp = inspectingInterior && mode == .inside
         let viewDistance = distance * distanceFit
+        let lift = closeUp ? 0 : centerLift
         let partID = activePart
         let currentMode = mode
         let isolated = isolateSelection
@@ -220,14 +242,14 @@ struct ModelWorkspace: View {
             content.add(scene.world)
             _ = scene.consumeTransition(transition, reduceMotion: motionReduced)
             scene.moveCamera(to: anchored, angle: viewAzimuth, height: viewElevation, distance: viewDistance,
-                             centerLift: centerLift, dimGround: backgroundDimmed, animated: false)
-            scene.update(partID: partID, mode: currentMode, isolated: isolated, spread: spread, opacity: opacity,
+                             centerLift: lift, dimGround: backgroundDimmed, animated: false)
+            scene.update(partID: partID, mode: currentMode, isolated: isolated, closeUp: closeUp, spread: spread, opacity: opacity,
                          points: points, animated: false)
         } update: { _ in
             let animated = scene.consumeTransition(transition, reduceMotion: motionReduced)
             scene.moveCamera(to: anchored, angle: viewAzimuth, height: viewElevation, distance: viewDistance,
-                             centerLift: centerLift, dimGround: backgroundDimmed, animated: animated)
-            scene.update(partID: partID, mode: currentMode, isolated: isolated, spread: spread, opacity: opacity,
+                             centerLift: lift, dimGround: backgroundDimmed, animated: animated)
+            scene.update(partID: partID, mode: currentMode, isolated: isolated, closeUp: closeUp, spread: spread, opacity: opacity,
                          points: points, animated: animated)
         } placeholder: {
             ProgressView("载入三维模型")
@@ -311,21 +333,43 @@ struct ModelWorkspace: View {
                     .lineLimit(shortStage ? 1 : 2)
                     .minimumScaleFactor(shortStage ? 0.82 : 0.9)
                     .accessibilityAddTraits(.isHeader)
+                    .allowsHitTesting(false)
                 if !shortStage {
                     Text(subtitle)
                         .font(AtlasTypography.font(isWide ? .subheadline : .footnote, weight: .semibold))
                         .foregroundStyle(palette.stageAccent)
                         .lineLimit(2)
+                        .allowsHitTesting(false)
                 }
                 if let part {
-                    Label(part.label, systemImage: part.symbol)
-                        .font(AtlasTypography.font(.callout, weight: .medium))
+                    Button {
+                        animateWorkspace {
+                            readingGuide = true
+                            if isWide { showParts = true } else { partsSheet = true }
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "book")
+                                .foregroundStyle(palette.stageAccent)
+                            Text(part.label)
+                                .lineLimit(shortStage ? 1 : 2)
+                            Image(systemName: "chevron.forward")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .font(AtlasTypography.font(.callout, weight: .semibold))
                         .foregroundStyle(palette.stageInk)
-                        .lineLimit(shortStage ? 1 : 2)
-                        .minimumScaleFactor(shortStage ? 0.82 : 0.9)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 36)
+                        .background(.black.opacity(0.40), in: .capsule)
+                        .frame(minHeight: 44)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("查看\(part.label)详解")
+                    .accessibilityIdentifier("model-part-guide")
+                    .reportsModelControlFrame()
                 }
             }
-            .allowsHitTesting(false)
             .shadow(color: .black.opacity(0.7), radius: 4, y: 1)
             Spacer(minLength: 3)
             Button {
@@ -341,7 +385,15 @@ struct ModelWorkspace: View {
             .accessibilityIdentifier("model-gesture-help")
             .reportsModelControlFrame()
             Button {
-                if isWide { animateWorkspace { showParts.toggle() } } else { partsSheet.toggle() }
+                if isWide {
+                    animateWorkspace {
+                        showParts.toggle()
+                        readingGuide = false
+                    }
+                } else {
+                    readingGuide = false
+                    partsSheet.toggle()
+                }
             } label: {
                 if isPhone {
                     Image(systemName: "sidebar.trailing")
@@ -399,8 +451,44 @@ struct ModelWorkspace: View {
         }
     }
 
+    private var interiorView: AtlasInteriorView? {
+        let candidates = part?.hierarchy ?? scene.orderedParts
+        return candidates.compactMap(\.interiorView).first
+    }
+
+    private func leaveInterior() {
+        guard inspectingInterior else { return }
+        inspectingInterior = false
+        azimuth = -0.53
+        elevation = 0.56
+        target = part?.focus ?? model.overviewTarget
+        distance = clampedDistance(part?.focusDistance ?? model.overviewDistance)
+    }
+
     @ViewBuilder
     private var actions: some View {
+        if mode == .inside, let view = interiorView, !measuring {
+            Button {
+                animateWorkspace {
+                    if inspectingInterior { leaveInterior() }
+                    else {
+                        inspectingInterior = true
+                        target = view.target
+                        distance = clampedDistance(view.distance)
+                        azimuth = view.azimuth
+                        elevation = view.elevation
+                    }
+                }
+            } label: {
+                Label(inspectingInterior ? "返回内部全景" : view.title, systemImage: inspectingInterior ? "arrow.up.left.and.arrow.down.right" : "figure.walk")
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(palette.stageInk)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.glass)
+            .accessibilityIdentifier("model-interior-view")
+            .reportsModelControlFrame()
+        }
         if model.metersPerUnit > 0 {
             Button {
                 if mode == .exploded { changeMode(.exterior) }
@@ -462,9 +550,13 @@ struct ModelWorkspace: View {
                     separationControl(compact: compact)
                     splitZoomControl(compact: compact)
                 }
+                HStack(spacing: 4) {
+                    separationControl(compact: true)
+                    splitZoomControl(compact: true)
+                }
                 VStack(alignment: .leading, spacing: 7) {
-                    separationControl(compact: compact)
-                    splitZoomControl(compact: compact)
+                    separationControl(compact: true)
+                    splitZoomControl(compact: true)
                 }
             }
         } else if mode == .exploded {
@@ -502,12 +594,18 @@ struct ModelWorkspace: View {
         _ title: String, caption: String, symbol: String, value: Binding<Double>, interval: ClosedRange<Double>,
         id: String, reading: String, compact: Bool
     ) -> some View {
-        HStack(spacing: compact ? 5 : 7) {
+        HStack(spacing: compact ? 4 : 7) {
             Group {
                 if compact {
-                    Image(systemName: symbol)
-                        .font(.system(size: 12, weight: .semibold))
-                        .frame(width: 13)
+                    VStack(spacing: 2) {
+                        Image(systemName: symbol)
+                            .font(.system(size: 12, weight: .semibold))
+                        Text(reading)
+                            .font(.system(size: 12, weight: .medium, design: .monospaced))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.65)
+                    }
+                    .frame(width: 32)
                 } else {
                     Label(caption, systemImage: symbol)
                         .font(AtlasTypography.font(.footnote, weight: .semibold))
@@ -517,21 +615,23 @@ struct ModelWorkspace: View {
             .accessibilityHidden(true)
             .allowsHitTesting(false)
             Slider(value: value, in: interval)
-                .frame(minWidth: compact ? 48 : 72, maxWidth: compact ? 48 : 126, minHeight: 44)
+                .frame(minWidth: compact ? 68 : 72, maxWidth: compact ? 68 : 126, minHeight: 44)
                 .accessibilityLabel(title)
                 .accessibilityIdentifier(id)
                 .reportsModelControlFrame()
-            Text(reading)
-                .font(compact ? .system(size: 12, weight: .medium, design: .monospaced) : AtlasTypography.font(.footnote).monospacedDigit())
-                .lineLimit(1)
-                .minimumScaleFactor(0.60)
-                .frame(minWidth: compact ? 30 : 34, maxWidth: compact ? 32 : nil, alignment: .trailing)
-                .accessibilityHidden(true)
-                .allowsHitTesting(false)
+            if !compact {
+                Text(reading)
+                    .font(AtlasTypography.font(.footnote).monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.60)
+                    .frame(minWidth: 34, alignment: .trailing)
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+            }
         }
         .foregroundStyle(palette.stageInk)
         .tint(palette.stageAccent)
-        .padding(.horizontal, compact ? 7 : 10)
+        .padding(.horizontal, compact ? 6 : 10)
         .background {
             Capsule()
                 .fill(.ultraThinMaterial)
@@ -602,7 +702,45 @@ struct ModelWorkspace: View {
         }
     }
 
+    @ViewBuilder
     private func inspector(compact: Bool = false, showsLivery: Bool = false) -> some View {
+        if readingGuide, let part {
+            let parent = scene.orderedParts.first { candidate in candidate.children.contains { $0.id == part.id } }
+            ModelPartGuide(part: part, parent: parent, palette: palette,
+                           observation: observation(for: part, parent: parent), isolated: $isolateSelection) {
+                animateWorkspace { readingGuide = false }
+            } select: { id in
+                select(id)
+            }
+        } else {
+            partDirectory(compact: compact, showsLivery: showsLivery)
+        }
+    }
+
+    // A leaf such as a fan or a spoiler needs its surrounding assembly for a useful comparison.
+    private func observation(for part: AtlasPart, parent: AtlasPart?) -> ModelPartGuide.Observation? {
+        let scope = part.children.isEmpty && part.section == nil ? parent ?? part : part
+        let view: ModelMode
+        if scope.section != nil {
+            view = .section
+        } else if scope.children.contains(where: { $0.explodeOffset != .zero }) {
+            view = .exploded
+        } else {
+            return nil
+        }
+        return .init(title: "\(view.rawValue)\(scope.label)", symbol: view.symbol) {
+            animateWorkspace {
+                measuring = false
+                isolateSelection = true
+                setSelection(scope.id)
+                if mode != view { setMode(view) }
+                if view == .exploded { separation = max(separation, Self.defaultSeparation) }
+                partsSheet = false
+            }
+        }
+    }
+
+    private func partDirectory(compact: Bool, showsLivery: Bool) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: compact ? 12 : palette.contentGap) {
                 if showsLivery, let liveryName, let chooseLivery {
@@ -616,11 +754,25 @@ struct ModelWorkspace: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("part-overview")
                     ForEach(partRows(model.parts)) { row in
-                        Button { select(row.id) } label: {
-                            partLabel(row.part.label, symbol: row.part.symbol, selected: activePart == row.id, depth: row.depth)
+                        HStack(spacing: 4) {
+                            Button { select(row.id) } label: {
+                                partLabel(row.part.label, symbol: row.part.symbol, selected: activePart == row.id, depth: row.depth)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("part-\(row.id)")
+                            if activePart == row.id {
+                                Button { animateWorkspace { readingGuide = true } } label: {
+                                    Image(systemName: "book")
+                                        .foregroundStyle(palette.accent)
+                                        .frame(width: 44, height: 44)
+                                        .background(palette.subtle, in: .circle)
+                                        .contentShape(.rect)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("查看\(row.part.label)详解")
+                                .accessibilityIdentifier("model-guide-open")
+                            }
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("part-\(row.id)")
                     }
                 }
                 if let part {
@@ -707,6 +859,8 @@ struct ModelWorkspace: View {
                 .accessibilityHidden(true)
             Text(label)
                 .font(AtlasTypography.font(.body, weight: selected ? .semibold : .regular))
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(selected ? palette.selectionInk : palette.ink)
             Spacer(minLength: 2)
             Image(systemName: selected ? "checkmark" : "chevron.forward")
@@ -746,10 +900,22 @@ struct ModelWorkspace: View {
     }
 
     private func setSelection(_ id: String?) {
+        leaveInterior()
+        // Approach the leading edge from the same side on either wing. This keeps
+        // thin surfaces broadside instead of looking down the span of the right wing.
+        if let id, id.hasPrefix("wing-") {
+            let right = id.hasPrefix("wing-right")
+            if activePart?.hasPrefix(right ? "wing-right" : "wing-left") != true {
+                azimuth = right ? 0.72 : -0.72
+                elevation = 0.94
+            }
+        }
         activePart = id
+        if id == nil { readingGuide = false }
         if !availableModes.contains(mode) { mode = .exterior }
         measurePoints.removeAll()
         target = part?.focus ?? model.overviewTarget
+        partFraming = part.map { scene.framing(for: $0, angle: azimuth, height: elevation) } ?? 1
         distance = clampedDistance(part?.focusDistance ?? model.overviewDistance)
     }
 
@@ -763,6 +929,7 @@ struct ModelWorkspace: View {
     }
 
     private func setMode(_ newMode: ModelMode) {
+        if newMode != .inside { leaveInterior() }
         if newMode == .exploded {
             modeBeforeSplit = mode
             measuring = false
@@ -990,6 +1157,7 @@ private final class ModelSceneController: ObservableObject {
         let partID: String?
         let mode: ModelMode
         let isolated: Bool
+        let closeUp: Bool
         let spread: Float
         let opacity: Float
         let points: [SIMD3<Float>]
@@ -1011,6 +1179,7 @@ private final class ModelSceneController: ObservableObject {
     private var lastConfiguration: Configuration?
     private var lastTransition: Int?
     private var animatedEntities: Set<ObjectIdentifier> = []
+    private var hiddenAncestorGeometry: [Entity] = []
 
     init(model: AtlasModel, expandsSplitZoom: Bool) {
         self.model = model
@@ -1038,6 +1207,29 @@ private final class ModelSceneController: ObservableObject {
 
     static func frustumHeight(at distance: Float) -> Float {
         2 * distance * tan(Float.pi * fov / 360)
+    }
+
+    /// Compute once on selection. The viewport fit already reserves a width of
+    /// 1.16 frustum heights. Project each corner, including its depth, into that frame.
+    func framing(for part: AtlasPart, angle: Float, height: Float) -> Float {
+        if part.id == "wing-right" || part.id == "wing-left" { return 1.10 }
+        guard part.children.isEmpty, part.interiorOnly || part.id.hasSuffix("-spoilers") else { return 1 }
+        let extents = part.entity.visualBounds(relativeTo: part.entity, excludeInactive: false).extents / 2
+        guard extents.x > 0 && extents.z > 0 else { return 1 }
+        let direction = Self.cameraDirection(angle: angle, height: height)
+        let right = SIMD3<Float>(cos(angle), 0, -sin(angle))
+        let up = simd_cross(direction, right)
+        let tangent = Self.frustumHeight(at: 1) / 2
+        var required: Float = 0
+        for index in 0..<8 {
+            let corner = SIMD3<Float>(index & 1 == 0 ? -extents.x : extents.x,
+                                      index & 2 == 0 ? -extents.y : extents.y,
+                                      index & 4 == 0 ? -extents.z : extents.z)
+            let width = abs(simd_dot(corner, right)) / (1.16 * 0.88)
+            let height = abs(simd_dot(corner, up)) / 0.75
+            required = max(required, simd_dot(corner, direction) + max(width, height) / tangent)
+        }
+        return min(1.55, max(0.70, required / part.focusDistance))
     }
 
     func consumeTransition(_ transition: Int, reduceMotion: Bool) -> Bool {
@@ -1079,10 +1271,17 @@ private final class ModelSceneController: ObservableObject {
         let scale = Self.frustumHeight(at: 1) / Float(size.height)
         let viewDirection = SIMD3<Float>(Float(point.x - size.width / 2) * scale, Float(size.height / 2 - point.y) * scale, -1)
         let direction = camera.orientation(relativeTo: world).act(simd_normalize(viewDirection))
-        return scene.raycast(
+        // An isolated component still inherits the transforms of its parents. Their
+        // bounding boxes must not intercept taps or measurements on the visible geometry.
+        let scope = lastConfiguration.flatMap { config in
+            config.isolated ? config.partID.flatMap { entities[$0]?.entity } : nil
+        }
+        let hits = scene.raycast(
             origin: camera.position(relativeTo: world), direction: direction, length: camera.camera.far,
-            query: .nearest, relativeTo: world
-        ).first
+            query: scope == nil ? .nearest : .all, relativeTo: world
+        )
+        guard let scope else { return hits.first }
+        return hits.filter { isDescendant($0.entity, of: scope) }.min { $0.distance < $1.distance }
     }
 
     func partID(for selected: Entity) -> String? {
@@ -1098,15 +1297,16 @@ private final class ModelSceneController: ObservableObject {
         entities[id]
     }
 
-    func update(partID: String?, mode: ModelMode, isolated: Bool, spread: Float, opacity: Float,
+    func update(partID: String?, mode: ModelMode, isolated: Bool, closeUp: Bool, spread: Float, opacity: Float,
                 points: [SIMD3<Float>], animated: Bool) {
-        let next = Configuration(partID: partID, mode: mode, isolated: isolated, spread: spread, opacity: opacity, points: points)
+        let next = Configuration(partID: partID, mode: mode, isolated: isolated, closeUp: closeUp, spread: spread, opacity: opacity, points: points)
         let previous = lastConfiguration
         guard next != previous else { return }
         if points != previous?.points { draw(points: points) }
         lastConfiguration = next
 
         let visibilityChanges = partID != previous?.partID || mode != previous?.mode || isolated != previous?.isolated
+            || closeUp != previous?.closeUp
         let positionChanges = (mode == .exploded || previous?.mode == .exploded)
             && (visibilityChanges || spread != previous?.spread)
         let opacityChanges = visibilityChanges || opacity != previous?.opacity
@@ -1114,7 +1314,11 @@ private final class ModelSceneController: ObservableObject {
 
         let selected = partID.flatMap { entities[$0] }
         let descendants = selected.map { Set($0.hierarchy.map(\.id)) }
-        if visibilityChanges { model.context?.isEnabled = !isolated || selected == nil }
+        if visibilityChanges {
+            model.context?.isEnabled = !isolated || selected == nil
+            for entity in hiddenAncestorGeometry { entity.isEnabled = true }
+            hiddenAncestorGeometry.removeAll(keepingCapacity: true)
+        }
         for part in orderedParts {
             let inScope = descendants?.contains(part.id) ?? true
             let currentMode = inScope ? mode : .exterior
@@ -1126,8 +1330,22 @@ private final class ModelSceneController: ObservableObject {
             }
             if visibilityChanges {
                 let isAncestor = selected.map { isDescendant($0.entity, of: part.entity) && $0.id != part.id } ?? false
+                // Wings and terminal foundations also own meshes directly, outside
+                // their optional shell. Keep the transform node, but hide its own surface.
+                if isolated, isAncestor, let selected {
+                    for layer in part.entity.children
+                    where layer.isEnabled && entities[layer.name]?.entity !== layer &&
+                        layer !== part.shell && layer !== part.interior && layer !== part.section &&
+                        !isDescendant(selected.entity, of: layer) {
+                        hiddenAncestorGeometry.append(layer)
+                        layer.isEnabled = false
+                    }
+                }
                 let visibilityAllowed = !part.interiorOnly || selected?.id == part.id || isAncestor || (inScope && mode != .exterior)
-                part.entity.isEnabled = (!isolated || inScope || isAncestor) && visibilityAllowed
+                let showingLiner = closeUp && inScope && currentMode == .inside
+                part.interiorView?.lining?.isEnabled = showingLiner
+                let cutCeiling = (currentMode == .section || showingLiner) && part.id == "cabin-roof"
+                part.entity.isEnabled = (!isolated || inScope || isAncestor) && visibilityAllowed && !cutCeiling
                 let contextVisible = !isolated || !isAncestor || selected.map { isDescendant($0.entity, of: part.shell) } == true
                 part.shell?.isEnabled = contextVisible && (currentMode != .inside || part.interior == nil) && (currentMode != .section || part.section == nil)
                 let keepInteriorParent = selected.map { isDescendant($0.entity, of: part.interior) } ?? false

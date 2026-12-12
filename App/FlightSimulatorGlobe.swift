@@ -156,7 +156,8 @@ private struct FlightSimulatorRouteMap: View, Equatable {
     }
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.origin == rhs.origin && lhs.destination == rhs.destination && lhs.progress == rhs.progress
+        if !lhs.isVisible, !rhs.isVisible { return true }
+        return lhs.origin == rhs.origin && lhs.destination == rhs.destination && lhs.progress == rhs.progress
             && lhs.aircraft == rhs.aircraft && lhs.isFlying == rhs.isFlying
             && lhs.groundPose == rhs.groundPose && lhs.airAnchors == rhs.airAnchors
             && lhs.groundTrack == rhs.groundTrack && lhs.runwayTrack == rhs.runwayTrack && lhs.isVisible == rhs.isVisible
@@ -407,9 +408,12 @@ private struct FlightSimulatorRouteMap: View, Equatable {
             return
         }
         let now = ContinuousClock.now
-        if !force, let lastFollowUpdate, lastFollowUpdate.duration(to: now) < .milliseconds(600) { return }
+        // The jet is projected on each position sample. Drive the local camera
+        // from that same sample instead of queuing 600 ms MapKit animations.
+        let interval: Duration = viewpoint == .follow ? .milliseconds(30) : .milliseconds(250)
+        if !force, let lastFollowUpdate, lastFollowUpdate.duration(to: now) < interval { return }
         lastFollowUpdate = now
-        moveCamera(to: target)
+        moveCamera(to: target, animated: viewpoint != .follow || (force && camera.value.distance > target.distance * 4))
     }
 
     private func reframeViewport() {

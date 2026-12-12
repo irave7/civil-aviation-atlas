@@ -30,7 +30,7 @@ enum ExplorationVoice: String, CaseIterable, Identifiable, Sendable {
 
 enum ExplorationNarrationCue: String, CaseIterable, Sendable {
     case departing, cruise, approach, arrived, rotate, gearUp, gearDown
-    case briefing, taxiOut, roll, touchdown, taxiIn
+    case briefing, taxiOut, roll, touchdown, taxiIn, flare, goAround, aborted, turbulence
 
     var phaseLabel: String {
         switch self {
@@ -39,6 +39,10 @@ enum ExplorationNarrationCue: String, CaseIterable, Sendable {
         case .departing, .roll, .rotate: "起飞"
         case .gearUp: "爬升"
         case .cruise: "巡航"
+        case .aborted: "中止起飞"
+        case .turbulence: "巡航颠簸"
+        case .goAround: "复飞"
+        case .flare: "着陆拉平"
         case .approach, .gearDown: "进近"
         case .touchdown: "接地"
         case .taxiIn: "滑入"
@@ -111,7 +115,7 @@ final class ExplorationNarrator: @unchecked Sendable {
         let request = invalidate()
         queue.async { [self] in
             guard isCurrent(request) else { return }
-            stopCurrentAudio()
+            stopCurrentAudio(replacing: true)
             prepareAudioSession(audibleInSilentMode: audibleInSilentMode)
             guard isCurrent(request) else { return }
             playback = Playback(revision: request, observer: observe, onPlaybackStarted: onPlaybackStarted,
@@ -140,13 +144,14 @@ final class ExplorationNarrator: @unchecked Sendable {
         }
     }
 
-    func previewCabin(_ url: URL, onStarted: (@Sendable () -> Void)? = nil) {
+    func previewCabin(_ url: URL, result: @escaping @Sendable (Bool) -> Void) {
         let request = invalidate()
         queue.async { [self] in
             guard isCurrent(request) else { return }
-            stopCurrentAudio()
+            stopCurrentAudio(replacing: true)
             prepareAudioSession(audibleInSilentMode: true)
-            if playFile(url, request: request) { onStarted?() }
+            let started = playFile(url, request: request)
+            if isCurrent(request) { result(started) }
         }
     }
 
@@ -205,10 +210,17 @@ final class ExplorationNarrator: @unchecked Sendable {
             ?? bundle.url(forResource: filename, withExtension: "m4a", subdirectory: "Resources/Narration")
     }
 
-    private func stopCurrentAudio() {
+    private func stopCurrentAudio(replacing: Bool = false) {
         cancelMonitor()
         playback = nil
-        player?.stop()
+        if replacing, let previous = player, previous.isPlaying {
+            // Fade just the retiring clip inside the next recording's short lead-in.
+            // Never stop whichever player a subsequent request has installed.
+            previous.setVolume(0, fadeDuration: 0.045)
+            queue.asyncAfter(deadline: .now() + .milliseconds(60)) { previous.stop() }
+        } else {
+            player?.stop()
+        }
         player = nil
         synthesizer?.stopSpeaking(at: .immediate)
     }

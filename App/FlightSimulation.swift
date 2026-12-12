@@ -115,9 +115,25 @@ private struct FlightTaxiPath {
         let travel = max(0, distance - distances[start])
         let remaining = distances[end] - distance
         let heading = headings[start]
+        // Round interior junctions with a quadratic tangent arc. Heading follows
+        // the actual curve on both sides of the vertex, including the north wrap.
+        for index in [start, end] where index > 0 && index < headings.count {
+            let radius = min(22, min(distances[index] - distances[index - 1],
+                                     distances[index + 1] - distances[index]) * 0.45)
+            let offset = distance - distances[index]
+            guard radius > 0, abs(offset) < radius else { continue }
+            let t = (offset / radius + 1) / 2
+            let incoming = headings[index - 1] * .pi / 180, outgoing = headings[index] * .pi / 180
+            let east = sin(outgoing) * t * t - sin(incoming) * (1 - t) * (1 - t)
+            let north = cos(outgoing) * t * t - cos(incoming) * (1 - t) * (1 - t)
+            let bearing = atan2(sin(incoming) * (1 - t) + sin(outgoing) * t,
+                                cos(incoming) * (1 - t) + cos(outgoing) * t) * 180 / .pi
+            return points[index].displaced(by: hypot(east, north) * radius, toward: atan2(east, north) * 180 / .pi)
+                .facing(bearing)
+        }
         let pose = points[start].displaced(by: travel, toward: heading)
-        let nextHeading = end < headings.count ? headings[end] : endHeading
-        let turnDistance = min(16, distances[end] - distances[start])
+        let nextHeading = end < headings.count ? nil : endHeading
+        let turnDistance = min(32, distances[end] - distances[start])
         guard let nextHeading, remaining < turnDistance else { return pose }
         let turn = (1 - remaining / turnDistance) * FlightGroundPose.headingChange(from: heading, to: nextHeading)
         return pose.facing(heading + turn)
@@ -245,7 +261,25 @@ struct FlightSimulation {
     private var departureTaxiComplete = false
     private var arrivalTaxi: FlightTaxiPath?
     private var liftoffPose: FlightGroundPose?
-    private var elapsed = 0.0
+    private(set) var departureTravelM = 0.0
+    private(set) var elapsed = 0.0
+    // Integrate the visible airframe separately from the pilot's commanded attitude.
+    // These positions use the simulation clock, including in pause, replay and double speed.
+    private(set) var airframePitch = 0.0
+    private(set) var airframeBank = 0.0
+    private(set) var gearExtension = 1.0
+    private(set) var flapExtension = 0.0
+    private(set) var spoilerExtension = 0.0
+    private(set) var fanRevolutions = 0.0
+    private(set) var engineSpool = 0.0
+    private(set) var touchdownAge: Double?
+    private var rejoinPath: FlightTaxiPath?
+    private var rejoinElapsed = 0.0
+    private var routeBank = 0.0
+    private var goAroundOrigin: (altitude: Double, progress: Double)?
+    var heightAboveField: Double { max(0, altitude - (nearestAirport == .arrival ? destinationElevation : originElevation)) }
+    var missedApproach: Bool { returningToApproach && phase == .climb }
+
     private var phaseElapsed = 0.0
     private var goArounds = 0
     private var goAroundTargetAltitude: Double?
@@ -309,8 +343,18 @@ struct FlightSimulation {
 
     var arrivalAirEnd: FlightGroundPose? { arrivalGround?.touchdown }
 
+    var navigationPose: FlightGroundPose? {
+        if missedApproach, let path = rejoinPath {
+            let t = unit(rejoinElapsed / 21)
+            let station = path.lengthM * (0.045 * t + 0.955 * smooth(t))
+            return path.pose(at: station, endHeading: path.points.last?.heading)
+        }
+        return groundPose
+    }
+
     var groundTrack: [FlightGroundPose] {
-        switch groundStage {
+        if missedApproach, let path = rejoinPath { return path.points }
+        return switch groundStage {
         case .taxiOut: departureTaxi?.points ?? []
         case .takeoffRoll: departureGround.map { [$0.pose(onRunway: departureEntryM), $0.runwayExit] } ?? []
         case .landingRoll: arrivalGround.map { [$0.touchdown, $0.runwayExit] } ?? []
@@ -339,23 +383,45 @@ struct FlightSimulation {
     private var arrivalRunwayPositionM: Double { (arrivalGround?.touchdownDistanceM ?? 0) + landingRollM }
     private var isTaxiing: Bool { groundStage == .taxiOut || groundStage == .taxiIn }
 
+    var rejoinProgress: Double {
+        let landingStart = 1 - min(0.08, 8.23 / routeDistance)
+        let approachStart = 1 - min(0.24, 135 / routeDistance)
+        return landingStart - (landingStart - approachStart) * 0.2
+    }
+
     var progress: Double {
         let climbEnd = min(0.24, 100 / routeDistance)
         let approachStart = 1 - min(0.24, 135 / routeDistance)
-        let landingStart = 1 - min(0.08, 15 / routeDistance)
-        let goAroundStart = landingStart - (landingStart - approachStart) * 0.2
+        // A three-degree final with a shallower flare. Keep the last meters at
+        // local scale instead of advancing 15 km uniformly over 1,350 ft.
+        let finalKm = min(routeDistance * 0.08, 8.23)
+        let landingStart = 1 - finalKm / routeDistance
+        let goAroundStart = rejoinProgress
         switch phase {
         case .briefing, .takeoff: return 0
-        case .climb where returningToApproach: return goAroundStart
-        case .climb: return climbEnd * phaseProgress
+        case .climb where returningToApproach:
+            let previous = goAroundOrigin?.progress ?? goAroundStart
+            return previous + (goAroundStart - previous) * smooth(rejoinPath == nil ? phaseProgress : rejoinElapsed / 21)
+        case .climb:
+            // Integrate measured ground speed across the runway and initial climb. The regional
+            // climb only takes over once the airport is below the local scene.
+            let near = min(climbEnd, departureTravelM / (routeDistance * 1_000))
+            return near + (climbEnd - near) * unit((heightAboveField - 1_500) / (climbTargetAltitude - originElevation - 1_500))
         case .cruise: return climbEnd + (approachStart - climbEnd) * phaseProgress
         case .approach:
             let start = returningToApproach ? goAroundStart : approachStart
             return start + (landingStart - start) * phaseProgress
         case .landing:
-            return onGround ? 1 : landingStart + (1 - landingStart) * (1 - unit((altitude - destinationElevation) / 1_350))
+            let remaining = finalDistanceM / 1_000
+            return onGround ? 1 : 1 - remaining / 8.23 * (1 - landingStart)
         case .arrived: return 1
         }
+    }
+
+    // Distance along the runway axis, not distance to the airport reference point.
+    var finalDistanceM: Double {
+        let height = min(1_350, heightAboveField)
+        return height * 5.8 + 400 * (1 - pow(1 - unit(height / 65), 2))
     }
 
     var phaseProgress: Double {
@@ -366,7 +432,7 @@ struct FlightSimulation {
             let portion = unit(airspeed / rotationSpeed)
             return departureTaxi == nil ? portion : 0.2 + 0.8 * portion
         case .climb:
-            let start = returningToApproach ? destinationElevation : originElevation + 35
+            let start = goAroundOrigin?.altitude ?? originElevation
             return unit((altitude - start) / (climbTargetAltitude - start))
         case .cruise: return unit(phaseElapsed / cruiseDuration)
         case .approach:
@@ -480,9 +546,22 @@ struct FlightSimulation {
         departureTaxiComplete = false
         arrivalTaxi = nil
         liftoffPose = nil
+        departureTravelM = 0
         takeoffAborted = false
         onGround = true
         elapsed = 0
+        airframePitch = 0
+        airframeBank = 0
+        gearExtension = 1
+        flapExtension = 0
+        spoilerExtension = 0
+        fanRevolutions = 0
+        engineSpool = 0
+        touchdownAge = nil
+        goAroundOrigin = nil
+        rejoinPath = nil
+        rejoinElapsed = 0
+        routeBank = 0
         goArounds = 0
         goAroundTargetAltitude = nil
         landingSpeed = nil
@@ -494,8 +573,11 @@ struct FlightSimulation {
         sampleInterval = 2.5
     }
 
-    mutating func goAround() {
+    mutating func goAround(track: [FlightGroundPose] = []) {
         guard canGoAround else { return }
+        goAroundOrigin = (altitude, progress)
+        rejoinPath = track.count > 2 ? FlightTaxiPath(points: track) : nil
+        rejoinElapsed = 0
         goArounds += 1
         goAroundTargetAltitude = max(destinationElevation + 4_000, altitude + 1_500)
         transition(to: .climb)
@@ -503,6 +585,10 @@ struct FlightSimulation {
         pitch = 8
         flaps = .takeoff
         brake = false
+    }
+
+    mutating func setRouteBank(_ degrees: Double) {
+        routeBank = max(-22, min(22, degrees))
     }
 
     mutating func applyRecommendedControls() {
@@ -522,8 +608,8 @@ struct FlightSimulation {
             throttle = 92
             pitch = 8
         case .climb:
-            gearDown = false
-            flaps = .retracted
+            gearDown = heightAboveField < 45
+            flaps = heightAboveField < 500 ? .takeoff : .retracted
             throttle = 84
             pitch = 9
         case .cruise:
@@ -615,10 +701,40 @@ struct FlightSimulation {
         case .approach: advanceApproach(step)
         case .landing: advanceLanding(step)
         }
+        updateAirframe(step)
         peakAltitude = max(peakAltitude, altitude)
         peakSpeed = max(peakSpeed, airspeed)
         maxBank = max(maxBank, abs(effectiveBank))
         if phase == .arrived || elapsed - (samples.last?.elapsed ?? 0) >= sampleInterval { recordSample() }
+    }
+
+    private var readyToRotate: Bool {
+        gearDown && flaps == .takeoff && !brake && throttle >= 75 && airspeed >= rotationSpeed
+            && (5...14).contains(pitch) && abs(effectiveBank) <= 8 && !takeoffAborted
+    }
+
+    private mutating func updateAirframe(_ step: Double) {
+        func approach(_ value: Double, _ target: Double, rate: Double) -> Double {
+            value + max(-rate * step, min(rate * step, target - value))
+        }
+        let targetPitch: Double
+        if onGround {
+            targetPitch = phase == .takeoff && readyToRotate ? pitch : 0
+        } else if phase == .landing && heightAboveField > 65 {
+            // Descending flight path and fuselage pitch differ at approach airspeed.
+            targetPitch = effectivePitch + 3.5
+        } else {
+            targetPitch = effectivePitch
+        }
+        airframePitch = approach(airframePitch, targetPitch, rate: onGround ? (phase == .landing ? 2.5 : 3.4) : 4)
+        airframeBank = approach(airframeBank, onGround ? 0 : (effectiveBank + routeBank) * smooth(heightAboveField / 45), rate: 12)
+        let dumpLift = groundStage == .landingRoll && airspeed > 25 && throttle < 12
+        spoilerExtension = approach(spoilerExtension, dumpLift ? 1 : 0, rate: dumpLift ? 1.3 : 0.8)
+        gearExtension = approach(gearExtension, gearDown ? 1 : 0, rate: 1 / 4.4)
+        flapExtension = approach(flapExtension, flaps == .landing ? 1 : flaps == .takeoff ? 0.48 : 0, rate: 0.18)
+        engineSpool += ((reverseThrust ? 0.72 : max(0.12, power)) - engineSpool) * (1 - exp(-step / 1.7))
+        fanRevolutions = (fanRevolutions + step * engineSpool * 1.65).truncatingRemainder(dividingBy: 1)
+        if let age = touchdownAge { touchdownAge = age + step }
     }
 
     private mutating func advanceTakeoff(_ step: Double) {
@@ -635,21 +751,36 @@ struct FlightSimulation {
         if let runwayLength = departureRunwayLength, departureEntryM + runwayUsed > runwayLength {
             takeoffAborted = true
             airspeed = 0
-        } else if gearDown && flaps == .takeoff && !brake && throttle >= 75 && airspeed >= rotationSpeed
-                    && (5...14).contains(pitch) && abs(effectiveBank) <= 8 {
+        } else if readyToRotate && airframePitch >= 5 {
             liftoffPose = departureGround?.pose(onRunway: departureEntryM + runwayUsed)
             onGround = false
-            altitude = originElevation + 35
+            altitude = originElevation
             transition(to: .climb)
         }
     }
 
     private mutating func advanceClimb(_ step: Double) {
-        flyTowardSpeed(106 + 225 * power, step: step)
-        let climbFloor = (returningToApproach ? destinationElevation : originElevation) + 35
+        let speed = groundSpeed
+        let blend = smooth((heightAboveField - 100) / 700)
+        flyTowardSpeed(106 + 225 * power, step: step * (0.10 + 0.90 * blend))
+        let climbFloor = returningToApproach ? destinationElevation : originElevation
         verticalSpeed = max(-550, min(2_600, 150 * (effectivePitch - 1) + (airspeed - 155) * 3.8))
-        altitude = min(climbTargetAltitude, max(climbFloor, altitude + verticalSpeed * step * 32 / 60))
-        if altitude >= climbTargetAltitude - 50 && !gearDown && flaps == .retracted && airspeed >= 180 {
+        if returningToApproach, rejoinPath != nil {
+            let prior = navigationPose
+            rejoinElapsed = min(21, rejoinElapsed + step)
+            if let prior, let next = navigationPose {
+                setRouteBank(-FlightGroundPose.headingChange(from: prior.heading, to: next.heading) / step)
+            }
+        }
+        let seconds = step * (1 + (returningToApproach ? 15 : 31) * blend)
+        if !returningToApproach && heightAboveField < 1_500 {
+            departureTravelM += (speed + groundSpeed) * 0.5 * 0.514_444 * seconds
+        }
+        altitude = min(climbTargetAltitude, max(climbFloor, altitude + verticalSpeed * seconds / 60))
+        if altitude == climbTargetAltitude { verticalSpeed = 0 }
+        if altitude >= climbTargetAltitude - 50 && !gearDown && flaps == .retracted && airspeed >= 180
+            && (rejoinPath == nil || rejoinElapsed >= 21) {
+            routeBank = 0
             transition(to: returningToApproach ? .approach : .cruise)
         }
     }
@@ -668,7 +799,8 @@ struct FlightSimulation {
         flyTowardSpeed(referenceApproachSpeed - 24 + 175 * power, step: step)
         let floor = destinationElevation + 1_350
         verticalSpeed = max(-2_200, min(500, (effectivePitch - 1) * 240))
-        altitude = max(floor, min(climbTargetAltitude + 3_000, altitude + verticalSpeed * step * 65 / 60))
+        let approachRate = 14 + 51 * smooth((altitude - floor) / 3_500)
+        altitude = max(floor, min(climbTargetAltitude + 3_000, altitude + verticalSpeed * step * approachRate / 60))
         if altitude == floor {
             verticalSpeed = max(0, verticalSpeed)
             if approachStable { transition(to: .landing) }
@@ -683,7 +815,7 @@ struct FlightSimulation {
             }
             let previousGroundSpeed = groundSpeed
             reverseThrust = reverseThrust && canUseReverseThrust
-            let acceleration = 5 * power - (brake ? 17 : 4.0) - (reverseThrust ? 6 : 0)
+            let acceleration = 5 * power - (brake ? 10.5 : 3.0) - (reverseThrust ? 4.5 : 0)
             airspeed = max(0, airspeed + acceleration * step)
             landingRollM += (previousGroundSpeed + groundSpeed) * 0.5 * 0.514_444 * step
             if airspeed <= 3 && throttle < 10 { beginArrivalTaxi() }
@@ -693,14 +825,20 @@ struct FlightSimulation {
         flyTowardSpeed(referenceApproachSpeed - 29 + 175 * power, step: step)
         let flareHeight = destinationElevation + 65
         if altitude > flareHeight {
-            verticalSpeed = max(-1_450, min(300, (effectivePitch - 1) * 220))
-            altitude = max(flareHeight, altitude + verticalSpeed * step * 26 / 60)
+            let glide = min(1_200, max(250, groundSpeed * 0.514_444 * 60 / 5.8))
+            verticalSpeed = max(-1_450, min(300, glide * (effectivePitch - 1) / 3))
+            let rate = 1 + 17 * smooth((heightAboveField - 65) / 305)
+            altitude = max(flareHeight, altitude + verticalSpeed * step * rate / 60)
         } else if approachStable && (2...12).contains(pitch) {
-            verticalSpeed = -max(110, 390 - pitch * 38)
-            altitude = max(destinationElevation, altitude + verticalSpeed * step * 26 / 60)
+            // Differentiate the flare curve so the scene and wheels still travel at ground speed.
+            let metersPerFoot = 5.8 + 800 / 65 * (1 - unit(heightAboveField / 65))
+            let correction = min(1.25, max(0.65, 1 + (5 - pitch) * 0.065))
+            verticalSpeed = -max(100, groundSpeed * 0.514_444 * 60 / metersPerFoot * correction)
+            altitude = max(destinationElevation, altitude + verticalSpeed * step / 60)
             if altitude == destinationElevation {
                 landingSpeed = airspeed
                 touchdownVerticalSpeed = verticalSpeed
+                touchdownAge = 0
                 onGround = true
                 verticalSpeed = 0
             }
@@ -759,6 +897,11 @@ struct FlightSimulation {
             sampleInterval *= 2
         }
         samples.append(Sample(elapsed: elapsed, altitude: altitude, airspeed: airspeed))
+    }
+
+    private func smooth(_ value: Double) -> Double {
+        let t = unit(value)
+        return t * t * (3 - 2 * t)
     }
 
     private func unit(_ value: Double) -> Double { min(1, max(0, value)) }

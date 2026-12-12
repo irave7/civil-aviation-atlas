@@ -1,4 +1,7 @@
 import Foundation
+#if CHECK_MAP_ALIGNMENT
+import MapKit
+#endif
 
 @main
 enum FlightSimulationChecks {
@@ -15,6 +18,14 @@ enum FlightSimulationChecks {
             try checkObservedWind(at: .arrival)
             try checkShortRunway()
             try checkRunwayAndTaxiTrack()
+            for span in [28.0, 35.8, 64.8, 79.75] {
+                try checkAirframe(span: span)
+            }
+            print("Passed airframe, flare and ground-speed continuity checks on four wingspans.")
+            #if CHECK_MAP_ALIGNMENT
+            try checkMapAlignment()
+            print("Passed runway centerline, missed approach, date-line and following camera checks.")
+            #endif
             print("Passed complete flights, runway and taxiway progression, reverse thrust, wind, and debrief.")
             #if CHECK_TOUCH_MOVEMENT
             try checkTouchMovement()
@@ -193,6 +204,106 @@ enum FlightSimulationChecks {
         try require(flight.takeoffAborted && flight.phase == .takeoff && flight.progress == 0 && flight.summary == nil,
                     "The aircraft departed after exceeding the runway length.")
     }
+
+    private static func checkAirframe(span: Double) throws {
+        var flight = FlightSimulation(wingspanM: span, runwayLengthM: 3_400, originElevationFt: 56,
+                                      destinationElevationFt: 1_320, distanceKm: 1_070)
+        flight.start()
+        let dt = 1.0 / 30
+        var rotation = false, retracting = false, flare = false, spoilers = false, settled = false
+        var rolloutStart: Double?
+        var flareBegan: Double?
+        var previous = flight
+        for _ in 0..<9_000 where flight.phase != .arrived {
+            flight.applyRecommendedControls()
+            flight.advance(by: dt)
+            try require(abs(flight.airframePitch - previous.airframePitch) <= 4.01 * dt,
+                        "Fuselage attitude jumped between adjacent frames.")
+            try require(abs(flight.gearExtension - previous.gearExtension) < dt / 4,
+                        "Gear did not stay on the simulation clock.")
+            try require(flight.progress >= previous.progress - 1e-9, "Flight moved backward along the map.")
+            if flight.phase == .takeoff && flight.airframePitch > 1 { rotation = flight.onGround }
+            if previous.phase == .takeoff && flight.phase == .climb {
+                try require(rotation && flight.heightAboveField < 1 && flight.airframePitch >= 5,
+                            "Departure skipped rotation or jumped vertically.")
+            }
+            if flight.phase == .climb && previous.phase == .climb && flight.heightAboveField < 98 {
+                let along = (flight.progress - previous.progress) * 1_070_000
+                let speed = (flight.groundSpeedKnots + previous.groundSpeedKnots) * 0.5
+                try require(abs(along - speed * dt * 0.514_444) < 0.01, "Liftoff drifted from ground speed.")
+            }
+            if flight.phase == .climb && (0.2...0.8).contains(flight.gearExtension) { retracting = true }
+            if flight.phase == .landing && !flight.onGround && flight.heightAboveField < 64 {
+                flareBegan = flareBegan ?? flight.elapsed
+                let traveled = (flight.progress - previous.progress) * 1_070_000
+                try require(abs(traveled / dt - flight.groundSpeedKnots * 0.514_444) < 1,
+                            "Flare speed diverged from the map.")
+                flare = true
+            }
+            if flight.onGround && !previous.onGround {
+                try require(flight.airframePitch >= 4 && flight.elapsed - (flareBegan ?? flight.elapsed) > 7,
+                            "Touchdown skipped the flare or planted the nose early.")
+                rolloutStart = flight.elapsed
+            }
+            if let touchdown = rolloutStart {
+                if flight.spoilerExtension > 0.95 { spoilers = true }
+                if flight.elapsed - touchdown > 2.5 && flight.airframePitch == 0 { settled = true }
+            }
+            previous = flight
+        }
+        try require(flight.phase == .arrived && retracting && flare && spoilers && settled,
+                    "A flight omitted gear travel, flare, spoiler deployment or nose settling.")
+        flight.reset()
+        try require(flight.gearExtension == 1 && flight.spoilerExtension == 0 && flight.touchdownAge == nil,
+                    "Restart left the landing mechanism deployed.")
+    }
+
+    #if CHECK_MAP_ALIGNMENT
+    private static func checkMapAlignment() throws {
+        for endpoints in [(31.2, 121.33, 40.07, 116.59), (35.5, 139.8, 33.94, -118.4),
+                          (51.5, -0.46, 40.6, -73.8), (55.0, 179.85, 56.0, -177.9)] {
+            let start = CLLocationCoordinate2D(latitude: endpoints.0, longitude: endpoints.1)
+            let end = CLLocationCoordinate2D(latitude: endpoints.2, longitude: endpoints.3)
+            let length = FlightSimulatorArc.angularDistance(start, end) * 6_371_000
+            for course in [0.0, 90.0, 178.0, 270.0, 359.0] {
+                let arc = FlightSimulatorArc(origin: start, destination: end, departureCourse: course, arrivalCourse: course)
+                for distance in [0.0, 15, 345, 1_400, 4_900] {
+                    for arrival in [false, true] {
+                        let f = arrival ? 1 - distance / length : distance / length
+                        let expected = FlightSimulatorArc.offset(from: arrival ? end : start, course: course,
+                                                                 meters: arrival ? -distance : distance)
+                        let offset = FlightSimulatorArc.angularDistance(arc.coordinate(at: f), expected) * 6_371_000
+                        try require(offset < 0.01, "Air path missed the runway axis.")
+                        let camera = arc.followCamera(at: f, groundCoordinate: nil)
+                        try require(FlightSimulatorArc.angularDistance(camera.centerCoordinate, expected) < 1e-8,
+                                    "The following camera and the jet did not share the same point.")
+                    }
+                }
+                let startOfClimb = 1 - 320 / length
+                let rejoin = 1 - 31_000 / length
+                let circuit = arc.rejoinTrack(from: startOfClimb, to: rejoin)
+                try require(circuit.count > 3 && circuit.first == arc.pose(at: startOfClimb)
+                            && circuit.last == arc.pose(at: rejoin),
+                            "Missed approach teleported between the runway and arrival track.")
+                let first = circuit[0], last = circuit[circuit.count - 1]
+                let entry = first.course(to: circuit[1])
+                let exit = circuit[circuit.count - 2].course(to: last)
+                try require(abs(FlightGroundPose.headingChange(from: first.heading, to: entry)) < 0.1
+                            && abs(FlightGroundPose.headingChange(from: exit, to: last.heading)) < 0.1,
+                            "Missed approach reversed the aircraft heading.")
+                for (a, b) in zip(circuit, circuit.dropFirst()) {
+                    try require(a.distance(to: b).isFinite && a.distance(to: b) > 0,
+                                "Invalid missed approach path segment.")
+                }
+                for section in arc.segments() {
+                    for (a, b) in zip(section, section.dropFirst()) {
+                        try require(abs(a.longitude - b.longitude) <= 180.0001, "Route crossed the world seam at \(a) to \(b) course \(course).")
+                    }
+                }
+            }
+        }
+    }
+    #endif
 
     private static func advance(to target: FlightSimulation.Phase, flight: inout FlightSimulation) throws {
         for _ in 0..<800 {

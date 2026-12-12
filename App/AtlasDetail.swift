@@ -158,6 +158,8 @@ struct AircraftDetail: View {
     @State private var configuration: AircraftConfiguration?
     @State private var model: AtlasModel?
     @State private var choosingConfiguration = false
+    @State private var blenderStudy = false
+    @State private var assetUnavailable = false
     @State private var livery = AircraftLiveries.reference
     @State private var choosingLivery = false
     @Environment(\.colorScheme) private var scheme
@@ -172,11 +174,12 @@ struct AircraftDetail: View {
                 if let model, let configuration {
                     ModelWorkspace(
                         model: model, title: profile.displayName,
-                        subtitle: "涂装 \(livery.name) · 客舱 \(configuration.airline) / \(configuration.name)",
+                        subtitle: blenderStudy ? "Blender 精细模型 · \(livery.name) · 示意客舱"
+                            : "涂装 \(livery.name) · 客舱 \(configuration.airline) / \(configuration.name)",
                         expandsSplitZoom: true, startsWithPartsVisible: false,
                         liveryName: livery.name, chooseLivery: { choosingLivery = true }
                     )
-                    .id("\(configuration.id)/\(livery.id)")
+                    .id("\(configuration.id)/\(livery.id)/\(blenderStudy)")
                 } else {
                     ProgressView("载入客机模型")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -235,6 +238,7 @@ struct AircraftDetail: View {
             if page == .model && !profile.configurations.isEmpty && isPhone {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("外观与客舱", systemImage: "slider.horizontal.3") {
+                        modelSelector
                         liveryButton
                         Button("客舱布局", systemImage: "chair.lounge") { choosingConfiguration = true }
                             .accessibilityIdentifier("aircraft-configuration")
@@ -255,6 +259,7 @@ struct AircraftDetail: View {
                 }
             } else if page == .model && !profile.configurations.isEmpty {
                 ToolbarItemGroup(placement: .topBarTrailing) {
+                    modelSelector
                     liveryButton
                     Button {
                         choosingConfiguration.toggle()
@@ -274,12 +279,22 @@ struct AircraftDetail: View {
                 }
             }
         }
+        .alert("暂时无法加载精细模型", isPresented: $assetUnavailable) {
+            Button("好", role: .cancel) { }
+        } message: {
+            Text("已保留图鉴分件模型，仍可查看各部件和客舱。")
+        }
         .sheet(isPresented: $choosingLivery) {
             AircraftLiveryPicker(options: AircraftLiveries.options(for: profile), selected: livery) { option in
                 guard livery.id != option.id else { return }
                 livery = option
                 if let configuration {
-                    model = AircraftModels.make(aircraft: profile, configuration: configuration, livery: option)
+                    if blenderStudy, let study = BlenderResources.studyModel(profile, livery: option) {
+                        model = study
+                    } else {
+                        blenderStudy = false
+                        model = AircraftModels.make(aircraft: profile, configuration: configuration, livery: option)
+                    }
                 }
             }
             .presentationSizing(.page)
@@ -290,6 +305,26 @@ struct AircraftDetail: View {
         guard next != page else { return }
         page = next
         setImmersive(next == .model)
+    }
+
+    @ViewBuilder
+    private var modelSelector: some View {
+        if BlenderResources.hasAircraft(profile.id) {
+            Button {
+                if blenderStudy, let configuration {
+                    blenderStudy = false
+                    model = AircraftModels.make(aircraft: profile, configuration: configuration, livery: livery)
+                } else if let study = BlenderResources.studyModel(profile, livery: livery) {
+                    model = study
+                    blenderStudy = true
+                } else {
+                    assetUnavailable = true
+                }
+            } label: {
+                Label(blenderStudy ? "切回图鉴分件模型" : "Blender 精细模型", systemImage: blenderStudy ? "square.stack.3d.up" : "cube.transparent")
+            }
+            .accessibilityIdentifier("aircraft-blender-toggle")
+        }
     }
 
     private var liveryButton: some View {
@@ -316,7 +351,8 @@ struct AircraftDetail: View {
     }
 
     private func set(_ configuration: AircraftConfiguration) {
-        guard self.configuration?.id != configuration.id || model == nil else { return }
+        guard self.configuration?.id != configuration.id || model == nil || blenderStudy else { return }
+        blenderStudy = false
         self.configuration = configuration
         model = AircraftModels.make(aircraft: profile, configuration: configuration, livery: livery)
     }

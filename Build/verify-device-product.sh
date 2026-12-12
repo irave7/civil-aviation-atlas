@@ -71,6 +71,17 @@ common_files = {"AtlasFallbackChinese.otf", "AtlasFallbackChinese-LICENSE.txt", 
 icon = settings["CFBundleIcons"]["CFBundlePrimaryIcon"]["CFBundleIconName"]
 assert icon in ("AppIcon", "MainlandAppIcon"), "Unexpected app icon"
 mainland = icon == "MainlandAppIcon"
+for aircraft in ("C919", "A320neo", "B737-8"):
+    filename = "BlenderAircraft-" + aircraft + ".usdz"
+    assert (app / filename).read_bytes() == (resources / filename).read_bytes(), "Missing Blender aircraft: " + aircraft
+site_models = {path.name for path in resources.glob("BlenderSite-*.usdz")}
+assert len(site_models) >= 14
+for shell in [name for name in site_models if "Inside-" not in name]:
+    assert shell.replace("BlenderSite-", "BlenderSite-Inside-") in site_models, shell
+global_files.update(site_models)
+global_files.add("BlenderSite-Bays.json")
+if mainland:
+    assert not list(app.rglob("BlenderSite-*.usdz")), "Mainland package includes site models"
 expected, excluded = (mainland_files, global_files) if mainland else (global_files, mainland_files)
 for filename in expected | common_files:
     assert (app / filename).read_bytes() == (resources / filename).read_bytes(), f"Missing or mismatched resource: {filename}"
@@ -78,7 +89,7 @@ narration_files = {
     f"narration-{voice}-{cue}.m4a"
     for voice in ("captain", "guide", "story")
     for cue in ("departing", "cruise", "approach", "arrived", "rotate", "gearUp", "gearDown",
-                "briefing", "taxiOut", "roll", "touchdown", "taxiIn")
+                "briefing", "taxiOut", "roll", "touchdown", "taxiIn", "goAround", "aborted", "turbulence", "flare")
 }
 flight_effects = {f"flight-{cue}.m4a" for cue in
                   ("cabin", "engine", "airflow", "roll", "chime", "switch", "touchdown", "gear", "reverse", "flaps")}

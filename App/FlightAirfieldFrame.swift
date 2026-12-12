@@ -19,18 +19,35 @@ struct FlightAirfieldFrame {
         self.runway = runway
         self.route = route
         if airport.hasCoordinates, pose.latitude.isFinite, pose.longitude.isFinite, pose.heading.isFinite {
-            let offset = FlightAirfieldScenery.offset(pose, airport: airport)
+            var offset = FlightAirfieldScenery.offset(pose, airport: airport)
+            var bearing = pose.heading
+            if let route, flight.groundStage != .taxiIn, flight.groundStage != .taxiOut {
+                // The mesh is a straight metric strip. Project from its threshold to avoid
+                // drift between a latitude-dependent building grid and true runway meters.
+                let threshold = FlightAirfieldScenery.offset(route.threshold, airport: airport)
+                let distance = route.threshold.distance(to: pose)
+                let course = route.threshold.course(to: pose)
+                let angle = course * .pi / 180
+                let displacement = SIMD2(Float(sin(angle) * distance), Float(-cos(angle) * distance))
+                let runwayAngle = Float(route.runwayHeading) * .pi / 180
+                let along = SIMD2(sin(runwayAngle), -cos(runwayAngle))
+                let projected = along * simd_dot(displacement, along)
+                if flight.onGround || simd_length(displacement - projected) < 3 {
+                    offset = threshold + projected
+                    bearing = route.runwayHeading
+                }
+            }
             position = [offset.x, Float(altitudeMeters), offset.y]
-            heading = Float(pose.heading)
+            heading = Float(bearing)
         } else {
             // The offline catalog deliberately omits locations. Use runway-relative meters.
             let length = route?.runwayLengthM ?? runway?.lengthM ?? 3_000
             let touch = min(350, length * 0.12)
             let travel: Double
             if arriving {
-                travel = flight.onGround ? touch + flight.landingRollM : touch - altitudeMeters * 12
+                travel = flight.onGround ? touch + flight.landingRollM : touch - flight.finalDistanceM
             } else {
-                travel = flight.runwayUsed + altitudeMeters * 10
+                travel = flight.runwayUsed + flight.departureTravelM
             }
             position = [Float(travel - length / 2), Float(altitudeMeters), 0]
             heading = 90
@@ -53,7 +70,7 @@ struct FlightAirfieldFrame {
                 let t = min(1, max(0, (value - start) / (end - start)))
                 return 1 - t * t * (3 - 2 * t)
             }
-            visibility = remaining(altitudeMeters, from: 75, to: 420) * remaining(outside, from: 350, to: 2_400)
+            visibility = remaining(altitudeMeters, from: 75, to: 420) * remaining(outside, from: 1_400, to: 5_500)
         }
         guard visibility > 0 else { return nil }
     }

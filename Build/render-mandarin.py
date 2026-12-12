@@ -30,7 +30,12 @@ READINGS = {
     "滑行": "hua2 xing2", "执飞": "zhi2 fei1", "航行": "hang2 xing2",
     "机长": "ji1 zhang3", "翼展": "yi4 zhan3", "系好": "ji4 hao3",
     "系紧": "ji4 jin3", "高崎": "gao1 qi2", "浦东": "pu3 dong1",
-    "降落": "jiang4 luo4", "秘鲁": "bi4 lu3", "阿联酋": "a1 lian2 qiu2",
+    "离地": "li2 di4", "接地": "jie1 di4", "调直": "tiao2 zhi2", "晃动": "huang4 dong4",
+    "目的地": "mu4 di4 di4", "上扬": "shang4 yang2", "转弯": "zhuan3 wan1",
+    "着地": "zhuo2 di4", "起落架": "qi3 luo4 jia4",
+    "进近": "jin4 jin4", "复飞": "fu4 fei1", "颠簸": "dian1 bo3",
+    "空速": "kong1 su4", "地面": "di4 mian4", "机轮": "ji1 lun2",
+    "滑跑": "hua2 pao3", "中止": "zhong1 zhi3", "降落": "jiang4 luo4", "秘鲁": "bi4 lu3", "阿联酋": "a1 lian2 qiu2",
 }
 PUNCT = str.maketrans({"，": ",", "。": ".", "！": "!", "？": "?", "、": ",", "；": ";"})
 FOLDERS = {"narration": "Narration", "route": "RouteVoices", "challenge": "ChallengeVoices",
@@ -59,9 +64,9 @@ def voice_for(key):
     if key.startswith("narration-"):
         return {"captain": (90, 0.97), "guide": (3, 1.02), "story": (49, 0.94)}[key.split("-")[1]]
     if key.startswith("carrier-"):
-        return next((v, 0.98) for k, v in
-                    {"air-china": 38, "china-eastern": 15, "china-southern": 67, "xiamen-air": 5}.items()
-                    if key.startswith("carrier-" + k + "-"))
+        return {"air-china": (38, 0.96), "china-eastern": (15, 1.00),
+                "china-southern": (67, 0.97), "xiamen-air": (5, 0.98)}[
+                    key.removeprefix("carrier-").rsplit("-", 1)[0]]
     if key.startswith("route-"):
         return (58, 0.97) if key.endswith("-0") else (3, 1.00)
     return (3, 0.98) if key.startswith("observation-") else (58, 1.00)
@@ -71,8 +76,15 @@ def render(job):
     key, text = job
     folder = RESOURCES / FOLDERS[key.split("-")[0]]
     speaker, tempo = voice_for(key)
+    # A short callout needs a clean onset. Give answers and passenger announcements
+    # room to breathe without adding a long pause to a time-sensitive instruction.
+    stage = key.rsplit("-", 1)[-1]
+    short = stage in {"rotate", "roll", "touchdown", "flare"}
+    if short:
+        tempo = min(1.07, tempo + 0.06)
     pieces = []
-    for phrase in re.findall(r"[^。！？]+[。！？]?", text):
+    phrases = re.findall(r"[^。！？]+[。！？]?", text)
+    for index, phrase in enumerate(phrases):
         phones, _ = frontend(phrase.translate(PUNCT))
         ids = [vocab[c] for c in phones]
         if not 0 < len(ids) < 510:
@@ -83,12 +95,20 @@ def render(job):
         active = np.flatnonzero(np.abs(result) > 0.003)
         if not active.size or not np.isfinite(result).all():
             raise ValueError(f"Silent or invalid speech: {key}")
-        audio = result[max(0, active[0]-960):active[-1]+1920]
-        pieces.extend((audio, np.zeros(4800 if phrase.endswith("？") else 3600, np.float32)))
+        audio = result[max(0, active[0]-960):active[-1]+1920].copy()
+        # Smooth the cuts at the existing low-energy boundaries before AAC encoding.
+        ramp = np.linspace(0, 1, min(288, len(audio) // 2), dtype=np.float32)
+        audio[:len(ramp)] *= ramp
+        audio[-len(ramp):] *= ramp[::-1]
+        final = index == len(phrases) - 1
+        silence = (65 if short else 125) if final else (
+            265 if phrase.endswith(("？", "！")) or "-story-" in key else 205)
+        pieces.extend((audio, np.zeros(silence * 24, np.float32)))
     with tempfile.TemporaryDirectory() as temporary:
         wav = Path(temporary) / "voice.wav"
         out = Path(temporary) / "voice.m4a"
-        sf.write(wav, np.concatenate(pieces), 24000)
+        waveform = np.concatenate(pieces)
+        sf.write(wav, waveform / max(1, np.max(np.abs(waveform)) / 0.94), 24000)
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-i", str(wav), "-af",
                         "highpass=f=65,loudnorm=I=-19:TP=-2:LRA=9", "-ar", "24000",
                         "-c:a", "aac", "-b:a", "72k", "-metadata", "comment=原创普通话 AI 合成配音 · Kokoro v1.1-zh",
@@ -98,6 +118,7 @@ def render(job):
             pending = Path(target.name)
         try:
             shutil.copyfile(out, pending)
+            pending.chmod(0o644)
             pending.replace(folder / (key + ".m4a"))
         finally:
             pending.unlink(missing_ok=True)

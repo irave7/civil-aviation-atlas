@@ -91,7 +91,7 @@ final class FlightSimulatorSound: @unchecked Sendable {
             narrationActive = speaking
             if isRunning {
                 for (layer, mix) in targetMix {
-                    apply(mix, to: layer)
+                    apply(mix, to: layer, fade: speaking ? 0.09 : 0.55)
                 }
             }
         }
@@ -110,7 +110,12 @@ final class FlightSimulatorSound: @unchecked Sendable {
         }
         guard let player = effects[effect] else { return }
         if !isRunning { Self.activateSession() }
-        player.volume = effect.volume * (narrationActive ? 0.72 : 1)
+        let level: Float = switch effect {
+        case .chime, .switchClick: 0.48
+        case .gear, .flaps, .reverse: 0.62
+        case .touchdown: 0.82
+        }
+        player.volume = effect.volume * (narrationActive ? level : 1)
         player.currentTime = 0
         player.play()
     }
@@ -156,14 +161,22 @@ final class FlightSimulatorSound: @unchecked Sendable {
         apply(mix, to: layer)
     }
 
-    private func apply(_ mix: Mix, to layer: Layer) {
+    private func apply(_ mix: Mix, to layer: Layer, fade: TimeInterval = 0.16) {
         guard let player = layers[layer] else { return }
         let previous = previousMix[layer]
-        let volume = mix.volume * (narrationActive ? 0.34 : 1)
+        // Pull back the broadband noise first. Preserve the sound of the wheels and
+        // engines as an audible reference while the narrator speaks.
+        let voiceGain: Float = switch layer {
+        case .airflow: 0.24
+        case .cabin: 0.31
+        case .engine: 0.39
+        case .roll: 0.45
+        }
+        let volume = mix.volume * (narrationActive ? voiceGain : 1)
         let rate = mix.rate
         let volumeChanged = previous.map { abs($0.volume - volume) >= 0.015 || ($0.volume != 0 && volume == 0) } ?? true
         let rateChanged = previous.map { abs($0.rate - rate) >= 0.025 } ?? true
-        if volumeChanged { player.setVolume(volume, fadeDuration: 0.12) }
+        if volumeChanged { player.setVolume(volume, fadeDuration: fade) }
         if rateChanged { player.rate = rate }
         previousMix[layer] = Mix(volume: volumeChanged ? volume : previous?.volume ?? volume,
                                  rate: rateChanged ? rate : previous?.rate ?? rate)

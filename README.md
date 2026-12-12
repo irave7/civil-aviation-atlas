@@ -14,6 +14,14 @@
 - 「语音互动」提供播报摘要、暂停、继续、重播，以及关于当前步骤、航程进度和仪表的可点按问题。播报时环境声自动降低。问答通过设备系统语音朗读，同时展示文字。
 - 机外跟拍显示当前机型、涂装、高度与地速，并呈现滑行、起降时的跑道和飞机姿态。驾驶舱与机外跟拍共享米制三维机场。标准构建按公开跑道轴线和建筑轮廓绘制场景，缺少资料时显示参考模型。航图随地图比例、机身长度和翼展调整模型的可视大小。机外双指捏合移动跟拍镜头，可点按倍率恢复默认视距。离开机场后逐渐切换到远景航图，大陆审查配置使用离线参考场景。
 
+## 1.7 开发预览
+
+- 标准版的上海虹桥、北京大兴和新加坡樟宜共 7 座航站楼增加了 Blender 建筑外壳与内部示意。打开「三维模型」，从部件列表选择「航站楼」，切换「内部」，点步行图标进入候机区，再点一次返回。
+- 中国商飞 C919、空客 A320neo 和波音 737 MAX 8 支持切换「Blender 精细模型」。iPhone 的开关在「外观与客舱」，iPad 的开关在上方工具栏。切到「内部」可近看过道，「剖视」展示切开的机身，「拆分」可查看起落架、风扇、襟翼和扰流板。部件面板提供观察提示与相关部件入口。
+- 在「探索 → 航线 → 机外」中，支持的机型优先显示 Blender 分件。单指拖动环绕，双指缩放，双击恢复自动跟拍。相机菜单可选择机头、机尾、侧面或俯视。机场、航图和飞机共用起降位置与航向，起飞抬轮、爬升收轮、进近拉平和接地后的扰流板随同一段模拟时间变化。航图标记保留轻量模型。
+- 机长广播、航程向导和航旅解说三种预制普通话音色按飞行阶段触发，带同步字幕。预制台词由语音模型离线合成，问答仍用系统语音。模拟使用通用客机响应和时间压缩，座舱与候机区为教学示意，仅供图鉴体验。
+- [Blender 工程、数据范围和生成步骤](docs/blender.md)说明了如何扩展样板和校验移动端资源。
+
 ## 构建与校验
 
 在 Xcode 中打开 `AirportAtlas.xcodeproj`，选择 `AirportAtlas` 或 `AirportAtlasMainlandReview` scheme，以及 iPhone 或 iPad 模拟器。
@@ -22,8 +30,12 @@
 ./Build/build.sh simulator
 python3 Build/check-data.py
 python3 Build/prepare-mainland-catalog.py --check
-swiftc -D CHECK_TOUCH_MOVEMENT App/FlightSimulation.swift App/ModelTouchMovement.swift Build/Checks/FlightSimulationChecks.swift -o /tmp/atlas-flight-checks
+xcrun swiftc -D CHECK_TOUCH_MOVEMENT -D CHECK_MAP_ALIGNMENT App/FlightSimulatorArc.swift App/FlightSimulation.swift App/ModelTouchMovement.swift Build/Checks/FlightSimulationChecks.swift -o /tmp/atlas-flight-checks
 /tmp/atlas-flight-checks
+xcrun swift Build/Checks/FlightAudioChecks.swift
+python3 Build/prepare-flight-transcripts.py --check
+xcrun swiftc -parse-as-library Build/Checks/BlenderAssetChecks.swift -o /tmp/atlas-asset-checks
+/tmp/atlas-asset-checks
 ```
 
 用 `xcrun simctl list devices available` 查询模拟器 UUID，再运行 `./Build/build.sh test SIMULATOR_UUID`。设备打包使用归档命令，发布由拥有相应团队权限的账号完成。
@@ -34,6 +46,7 @@ swiftc -D CHECK_TOUCH_MOVEMENT App/FlightSimulation.swift App/ModelTouchMovement
 
 | 应用版本 | 主要更新 |
 | --- | --- |
+| 1.7 (16) | 2026-12-12 本地开发预览，未上传 TestFlight。同步起降阶段的航图、跑道和机体动态，增加 Blender 机型及航站楼、客舱与候机区近看、部件详解和分阶段合成播报。 |
 | 1.6 (15) | 2026-11-23 已通过 TestFlight 分发 iPhone 与 iPad 通用构建。内部组「内部准备」显示「正在测试」。外部组「公开测试」已提交 Beta 审核，提交当日状态为「正在等待审核」。审核通过后可通过[公开测试邀请链接](https://testflight.apple.com/join/azqVVqT5)加入。重构地球、探索与飞行界面，重新合成普通话广播，新增观察任务配音与字幕。机外跟拍和驾驶舱在地面、起飞及进近阶段使用三维机场。起飞取景按机身、翼展和视窗约束镜头。已在 iPhone、iPad 模拟器验证 C919 双指缩放，以及窄屏大字号下 A350 的完整取景。 |
 | 1.5 (14) | 合并航线导览与模拟，新增机场、机型、航线探索入口及观察任务。提供语音问答和播报控制，改进机外跟拍的地景、飞机姿态与飞行读数。2026-11-22 已通过 TestFlight 内部测试组分发 iPhone 与 iPad 通用构建，公开测试已提交 Beta 审核。 |
 | 1.4 (13) | 加入代表航线关卡和机场篇、收藏优先选航程、航司和机场情景播报、按机型配置的驾驶舱、地面滑行和跑道轨迹。更新区域正射影像、横竖屏过渡和 3D 悬浮拆分控件。2026-11-22 已通过 TestFlight 内部测试组分发通用构建。 |

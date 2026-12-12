@@ -4,14 +4,12 @@ import simd
 
 // Shared batched meshes for the inspection model and the meter-scale flight scene.
 enum AirfieldGeometry {
-    static let runwayGlyphs: [Character: [Int]] = [
-        "0": [7, 5, 5, 5, 7], "1": [2, 6, 2, 2, 7], "2": [7, 1, 7, 4, 7], "3": [7, 1, 7, 1, 7],
-        "4": [5, 5, 7, 1, 1], "5": [7, 4, 7, 1, 7], "6": [7, 4, 7, 5, 7], "7": [7, 1, 2, 2, 2],
-        "8": [7, 5, 7, 5, 7], "9": [7, 5, 7, 1, 7], "A": [7, 5, 7, 5, 5], "C": [7, 4, 4, 4, 7],
-        "L": [4, 4, 4, 4, 7], "R": [6, 5, 6, 5, 5]
-    ]
-
     enum Paint: UInt32, CaseIterable {
+        case runwayLamp = 0xfff4cf
+        case taxiLamp = 0x32e9a6
+        case runwayRubber = 0x282c32
+        case runwayTrack = 0x33373a
+        case taxiBorder = 0x3d4343
         case deepWater = 0x203e51
         case waterGrid = 0x2c5163
         case retainingWall = 0x415d56
@@ -46,6 +44,11 @@ enum AirfieldGeometry {
         @MainActor var material: PhysicallyBasedMaterial {
             let color = UIColor(red: CGFloat((rawValue >> 16) & 255) / 255, green: CGFloat((rawValue >> 8) & 255) / 255, blue: CGFloat(rawValue & 255) / 255, alpha: 1)
             switch self {
+            case .runwayLamp, .taxiLamp:
+                var lamp = AtlasGeometry.material(color, roughness: 0.25)
+                lamp.emissiveColor = .init(color: color)
+                lamp.emissiveIntensity = 1.15
+                return lamp
             case .steel, .roofCool, .roofWhite, .roofSeam:
                 return AtlasGeometry.material(color, roughness: 0.62, metallic: 0.13)
             case .skylight, .terminalGlass, .screen:
@@ -76,6 +79,7 @@ enum AirfieldGeometry {
         }
 
         private var buffers: [Paint: Buffer] = [:]
+        var isEmpty: Bool { buffers.values.allSatisfy { $0.indices.isEmpty } }
 
         func triangle(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD3<Float>, _ paint: Paint, twoSided: Bool = false) {
             buffers[paint, default: Buffer()].triangle(a, b, c)
@@ -119,7 +123,9 @@ enum AirfieldGeometry {
             quad(a, b, f, e, paint)
         }
 
-        func taper(y1: Float, y2: Float, radius1: Float, radius2: Float, segments: Int, paint: Paint) {
+        func taper(y1: Float, y2: Float, radius1: Float, radius2: Float, segments: Int, paint: Paint,
+                   center: SIMD2<Float> = .zero) {
+            let offset = SIMD3<Float>(center.x, 0, center.y)
             for i in 0..<segments {
                 let a = Float(i) / Float(segments) * .pi * 2
                 let b = Float(i + 1) / Float(segments) * .pi * 2
@@ -127,12 +133,16 @@ enum AirfieldGeometry {
                 let lowB: SIMD3<Float> = [cos(b) * radius1, y1, sin(b) * radius1]
                 let highA: SIMD3<Float> = [cos(a) * radius2, y2, sin(a) * radius2]
                 let highB: SIMD3<Float> = [cos(b) * radius2, y2, sin(b) * radius2]
-                quad(lowA, highA, highB, lowB, paint)
-                triangle([0, y2, 0], highB, highA, paint)
+                quad(lowA + offset, highA + offset, highB + offset, lowB + offset, paint)
+                triangle([center.x, y2, center.y], highB + offset, highA + offset, paint)
             }
         }
 
-        func flatPolygon(_ points: [SIMD2<Float>], y: Float, paint: Paint) {
+        func flatPolygon(_ outline: [SIMD2<Float>], y: Float, paint: Paint) {
+            guard let origin = outline.first else { return }
+            var points = [origin]
+            for p in outline.dropFirst() where p != points[points.count - 1] { points.append(p) }
+            if points.last == origin { points.removeLast() }
             guard points.count >= 3 else { return }
             func cross(_ a: SIMD2<Float>, _ b: SIMD2<Float>, _ c: SIMD2<Float>) -> Float {
                 let u = b - a
@@ -142,8 +152,8 @@ enum AirfieldGeometry {
             func vertex(_ point: SIMD2<Float>) -> SIMD3<Float> { [point.x, y, point.y] }
             var indices = Array(points.indices)
             let area = indices.reduce(Float(0)) { accumulated, i in
-                let a = points[i]
-                let b = points[(i + 1) % points.count]
+                let a = points[i] - origin
+                let b = points[(i + 1) % points.count] - origin
                 return accumulated + a.x * b.y - a.y * b.x
             }
             if area < 0 { indices.reverse() }
@@ -174,18 +184,36 @@ enum AirfieldGeometry {
         }
 
         @MainActor
-        func install(on parent: Entity, label: String) {
+        func install(on parent: Entity, label: String, surfaceAxis: SIMD2<Float>? = nil,
+                     metersPerUnit: Float = 1, elevation: Float = 0) {
+            var descriptors: [MeshDescriptor] = []
+            var materials: [any RealityKit.Material] = []
             for paint in Paint.allCases {
                 guard let data = buffers[paint], !data.indices.isEmpty else { continue }
-                var description = MeshDescriptor(name: label)
+                var description = MeshDescriptor(name: "\(label)-\(materials.count)")
                 description.positions = MeshBuffers.Positions(data.vertices)
                 description.normals = MeshBuffers.Normals(data.normals)
                 description.primitives = .triangles(data.indices)
-                guard let mesh = try? MeshResource.generate(from: [description]) else { continue }
-                let entity = ModelEntity(mesh: mesh, materials: [paint.material])
-                entity.name = label
-                parent.addChild(entity)
+                var material = paint.material
+                if let surfaceAxis, let finish = FlightAirfieldSurface.finish(for: paint) {
+                    let lateral = SIMD2<Float>(-surfaceAxis.y, surfaceAxis.x)
+                    let coordinates = data.vertices.map { point in
+                        let ground = SIMD2<Float>(point.x, point.z)
+                        return SIMD2<Float>(simd_dot(ground, lateral), simd_dot(ground, surfaceAxis)) / finish.size
+                    }
+                    description.textureCoordinates = MeshBuffers.TextureCoordinates(coordinates)
+                    material.baseColor = .init(tint: finish.tint, texture: finish.texture)
+                }
+                description.materials = .allFaces(UInt32(materials.count))
+                descriptors.append(description)
+                materials.append(material)
             }
+            guard !descriptors.isEmpty, let mesh = try? MeshResource.generate(from: descriptors) else { return }
+            let entity = ModelEntity(mesh: mesh, materials: materials)
+            entity.name = label
+            entity.scale = .init(repeating: 1 / metersPerUnit)
+            entity.position.y = elevation
+            parent.addChild(entity)
         }
     }
 }

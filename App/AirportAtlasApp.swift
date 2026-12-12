@@ -11,7 +11,29 @@ struct AirportAtlasApp: App {
 
     var body: some Scene {
         WindowGroup {
-            AtlasHome(library: .shared, appearance: $appearance)
+            Group {
+                #if DEBUG && targetEnvironment(simulator)
+                if UserDefaults.standard.string(forKey: "atlas.qa.flight") != nil,
+                   let leg = FlightChallenge.mainland.first?.leg(in: .shared) {
+                    FlightSimulatorSession(leg: leg, favorites: AtlasFavorites(), openAirport: { _ in })
+                } else if let id = UserDefaults.standard.string(forKey: "atlas.qa.aircraft"),
+                          let selected = AtlasLibrary.shared.aircraft(id) {
+                    NavigationStack {
+                        AircraftDetail(profile: selected, library: .shared, onAirport: { _ in }, setImmersive: { _ in })
+                    }
+                } else if let id = UserDefaults.standard.string(forKey: "atlas.qa.airport"),
+                          let selected = AtlasLibrary.shared.airport(id) {
+                    NavigationStack {
+                        AirportDetail(airport: selected, library: .shared, onAirport: { _ in },
+                                      onAircraft: { _ in }, setImmersive: { _ in })
+                    }
+                } else {
+                    AtlasHome(library: .shared, appearance: $appearance)
+                }
+                #else
+                AtlasHome(library: .shared, appearance: $appearance)
+                #endif
+            }
                 .font(AtlasTypography.font(.body))
                 .preferredColorScheme(appearance.colorScheme)
         }

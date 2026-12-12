@@ -128,6 +128,7 @@ struct FlightDeckStick: View {
     let assisted: Bool
     @GestureState private var touch: DragGesture.Value?
     @State private var trim: CGSize?
+    @State private var firstTap: (time: Date, point: CGPoint)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -162,7 +163,7 @@ struct FlightDeckStick: View {
             .position(x: space.size.width / 2, y: space.size.height / 2)
             .contentShape(Rectangle())
             .gesture(gesture(limit: limit))
-            .onTapGesture(count: 2) { center() }
+            .onChange(of: assisted) { _, _ in firstTap = nil; trim = nil }
             .onChange(of: touch == nil) { _, ended in if ended { trim = nil } }
         }
         .disabled(assisted)
@@ -193,10 +194,13 @@ struct FlightDeckStick: View {
     }
 
     private func gesture(limit: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 2)
+        // Classify both taps and movement in a single touch stream so an
+        // in-progress spring animation cannot intercept the second contact.
+        DragGesture(minimumDistance: 0)
             .updating($touch) { value, state, _ in state = value }
             .onChanged { value in
-                guard !assisted else { return }
+                guard !assisted, hypot(value.translation.width, value.translation.height) >= 2 else { return }
+                firstTap = nil
                 let start = trim ?? CGSize(width: flight.bank, height: flight.pitch)
                 if trim == nil { trim = start }
                 // Relative movement permits small corrections without jumping at first contact.
@@ -204,7 +208,21 @@ struct FlightDeckStick: View {
                 flight.pitch = min(20, max(-20, start.height + value.translation.height * 20 / gain))
                 flight.bank = min(30, max(-30, start.width + value.translation.width * 30 / gain))
             }
-            .onEnded { _ in trim = nil }
+            .onEnded { value in
+                defer { trim = nil }
+                guard !assisted, trim == nil,
+                      hypot(value.translation.width, value.translation.height) < 2 else {
+                    firstTap = nil
+                    return
+                }
+                if let first = firstTap, value.time.timeIntervalSince(first.time) <= 0.42,
+                   hypot(value.location.x - first.point.x, value.location.y - first.point.y) <= 24 {
+                    center()
+                    firstTap = nil
+                } else {
+                    firstTap = (value.time, value.location)
+                }
+            }
     }
 
     private func reading(_ title: String, _ degrees: Double) -> some View {

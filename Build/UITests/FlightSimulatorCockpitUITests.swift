@@ -42,7 +42,7 @@ final class FlightSimulatorCockpitUITests: XCTestCase {
         #endif
 
         let controls = app.scrollViews["simulator-control-scroll"].firstMatch
-        let takeoff = app.segmentedControls["cockpit-flaps"].buttons["起飞"].firstMatch
+        let takeoff = app.buttons["cockpit-flap-takeoff"].firstMatch
         reveal(takeoff, in: controls)
         tap(takeoff)
         XCTAssertTrue(takeoff.isSelected)

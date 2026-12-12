@@ -94,11 +94,11 @@ enum BlenderResources {
         // Reparent preserving world transforms before computing pivots in meter space.
         let names = ["Fuselage", "WingL", "WingR", "EngineL", "EngineR", "Tail", "NoseGear",
                      "MainGearL", "MainGearR", "FlapsL", "FlapsR", "SpoilersL", "SpoilersR",
-                     "RotorL", "RotorR", "Windows", "Doors", "Interior", "Cockpit"]
+                     "RotorL", "RotorR", "Windows", "Doors", "LowerHold", "Interior", "Cockpit"]
         // Lift dependent nodes first, so all pivots stay in the same metre coordinate system.
         var dependent: [String] = []
         if spec.deckCount == 2 { dependent += ["UpperInterior", "UpperCabinLiner"] }
-        if spec.bodyAxles > 0 { dependent += ["BodyGearL", "BodyGearR"] }
+        dependent += spec.bodyGearNames
         if spec.engineCount == 4 { dependent += ["RotorOuterL", "RotorOuterR", "EngineOuterL", "EngineOuterR"] }
         for nodeName in dependent + names.reversed() {
             guard let node = scene.findEntity(named: nodeName) else { return nil }
@@ -136,10 +136,10 @@ enum BlenderResources {
 
     static func exterior(_ profile: AircraftProfile, livery: AircraftLivery) -> FlightAircraftExterior? {
         guard let spec = specification(profile.id), let root = aircraft(profile, palette: livery.palette) else { return nil }
-        for name in ["Interior", "Cockpit", "CabinRoof", "CabinLiner", "FuselageSection", "UpperInterior", "UpperCabinLiner"] { root.findEntity(named: name)?.removeFromParent() }
+        for name in ["LowerHold", "Interior", "Cockpit", "CabinRoof", "CabinLiner", "FuselageSection", "UpperInterior", "UpperCabinLiner"] { root.findEntity(named: name)?.removeFromParent() }
         let landingGear = Entity()
         root.addChild(landingGear)
-        for name in ["NoseGear", "MainGearL", "MainGearR"] + (spec.bodyAxles > 0 ? ["BodyGearL", "BodyGearR"] : []) {
+        for name in ["NoseGear", "MainGearL", "MainGearR"] + spec.bodyGearNames {
             guard let truck = root.findEntity(named: name) else { return nil }
             landingGear.addChild(truck, preservingWorldTransform: true)
         }
@@ -213,7 +213,7 @@ enum BlenderResources {
             let node = group([upper ? "UpperInterior" : "Interior"], on: interior)
             let seats = spec.seatsByDeck[upper ? 1 : 0]
             let level = upper ? "上层客舱" : spec.deckCount == 2 ? "主层客舱" : "客舱"
-            let aisle = abs(camera.z) > 0.2 ? "双通道" : "单通道"
+            let aisle = abs(camera.z) > 0.5 ? "双通道" : "单通道"
             var part = component(node, upper ? "cabin-upper" : "cabin", level,
                                  "\(aisle)布局，本层示意 \(seats) 席。可沿过道观察座椅、行李架与舷窗的相对位置。",
                                  upper ? [0, 5.6, -3] : [0, 2.5, 2], "seat.fill")
@@ -229,10 +229,14 @@ enum BlenderResources {
         var deck = component(group(["Cockpit"], on: interior), "cockpit", "驾驶舱",
                              "观察驾驶座、仪表台和前风挡的相对位置。", [-3, 2, 0], "gauge.with.dots.needle.50percent")
         deck.interiorOnly = true
+        var hold = component(group(["LowerHold"], on: interior), "cargo", "下层货舱",
+                             "客舱地板下方是行李装载区。拆开机身，观察地板桁架、行李和舱段隔板如何利用弧形空间。",
+                             [0, -3, 1], "shippingbox")
+        hold.interiorOnly = true
         let roof = group(["CabinRoof"], on: body)
         roof.name = "cabin-ceiling"
         var fuselage = component(body, "fuselage", "机身", "切换内部查看客舱与驾驶舱，透视可同时观察座舱和机体外形。",
-                                 [0, 0, 0], children: [deck, cabin] + (upper.map { [$0] } ?? []))
+                                 [0, 0, 0], children: [deck, cabin] + (upper.map { [$0] } ?? []) + [hold])
         fuselage.shell = skin
         // With the shell lifted, select the roof separately when present.
         if !roof.children.isEmpty {
@@ -273,7 +277,9 @@ enum BlenderResources {
         let gear = group([], on: root)
         var gearNames = [("NoseGear", "nose-gear", "前起落架"), ("MainGearL", "main-gear-left", "左主起落架"),
                       ("MainGearR", "main-gear-right", "右主起落架")]
-        if spec.bodyAxles > 0 {
+        if spec.bodyGearNames.contains("CenterGear") {
+            gearNames.append(("CenterGear", "center-gear", "中央机身起落架"))
+        } else if !spec.bodyGearNames.isEmpty {
             gearNames += [("BodyGearL", "body-gear-left", "左机身起落架"), ("BodyGearR", "body-gear-right", "右机身起落架")]
         }
         let trucks = gearNames.map { name, id, label in

@@ -157,9 +157,12 @@ enum AirportSiteMeshes {
         let items: [(String, String, String, String, SIMD3<Float>, Bool)] = [
             ("Roof", "屋面与采光带", "sun.max", "从屋面上方找采光带。它能将自然光引到远离外墙的候机区。", [0, lift * 2.2, 0], false),
             ("Facade", "外立面", "rectangle.split.3x3", "外墙围合出入口与登机区。幕墙的分格和材质为示意。", [0, lift * 0.6, lift], false),
+            ("Portal", "入口与雨棚", "door.left.hand.open", "挑檐在玻璃门外形成遮雨区。观察雨棚和立柱怎样为旅客留出通行空间。", [-lift * 1.8, lift * 0.25, lift * 1.65], false),
             ("Boarding", "登机桥", "door.left.hand.open", "登机桥在候机厅和客舱之间提供遮蔽通道，可适配不同停机位置。", [lift, 0, -lift], false),
             ("Trusses", "立柱与屋架", "building.columns", "观察柱顶的分叉和梁架，看看大跨度屋面的重量如何传到地面。", [0, lift * 1.35, 0], true),
             ("Furnishings", "候机区陈设", "chair.lounge", "座椅、服务台和电子屏围绕旅客等候区布置。数量和位置为教学示意。", [0, lift * 0.46, 0], true),
+            ("Wayfinding", "导向标牌", "signpost.right", "从大厅入口寻找方向提示。比较悬挂式指示牌和低层空间里的落地标牌。", [lift, lift * 1.8, -lift], true),
+            ("CheckIn", "服务台与自助机", "person.crop.rectangle", "比较柜台、自助设备和电子屏的位置，找找排队区与通行区如何分开。", [-lift * 1.25, lift * 0.78, lift], true),
             ("Floor", "楼板", "square.stack.3d.down.right", "从俯视角比较大厅与指廊的宽度。楼板示意旅客活动的平面范围。", [0, -lift * 0.35, 0], true)
         ]
         return items.compactMap { name, label, symbol, detail, offset, inside in

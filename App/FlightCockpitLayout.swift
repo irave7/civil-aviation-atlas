@@ -35,25 +35,32 @@ struct FlightCockpitLayout: Equatable {
         let basic: [Screen] = [.attitude, .navigation, .engines, .systems]
         let wide: [Screen] = basic + [.standby, .flightData]
         switch profile.id {
-        case "a220-300":
+        case "a220-100", "a220-300":
             family = "A220"
             column = .sideStick
             screens = [.attitude, .navigation, .systems, .engines, .standby]
             engines = 2
             console = .regional
             reference = airbus
-        case "a319", "a320ceo", "a320neo", "a321ceo", "a321neo":
+        case "a318", "a319neo", "a321lr", "a321xlr", "a319", "a320ceo", "a320neo", "a321ceo", "a321neo":
             family = "A320 系列"
             column = .sideStick
             screens = basic
             engines = 2
             console = .airbus
             reference = airbus
-        case "a330-200", "a330-300", "a330-900":
+        case "a330-200", "a330-300", "a330-800", "a330-900":
             family = "A330 系列"
             column = .sideStick
             screens = [.attitude, .navigation, .standby, .engines, .systems]
             engines = 2
+            console = .airbusWide
+            reference = airbus
+        case "a340-300", "a340-500", "a340-600":
+            family = "A340 系列"
+            column = .sideStick
+            screens = [.attitude, .navigation, .standby, .engines, .systems]
+            engines = 4
             console = .airbusWide
             reference = airbus
         case "a350-900", "a350-900ulr", "a350-1000", "a380-800":
@@ -63,14 +70,14 @@ struct FlightCockpitLayout: Equatable {
             engines = profile.id.hasPrefix("a380") ? 4 : 2
             console = .airbusWide
             reference = airbus
-        case "b737-700", "b737-800", "b737-900er":
-            family = "737 NG"
+        case "b737-300", "b737-400", "b737-500", "b737-600", "b737-700", "b737-800", "b737-900er":
+            family = ["b737-300", "b737-400", "b737-500"].contains(profile.id) ? "737 Classic" : "737 NG"
             column = .yoke
             screens = [.attitude, .navigation, .engines, .standby]
             engines = 2
             console = .boeingClassic
             reference = boeing
-        case "b737-max8", "b737-max9":
+        case "b737-max7", "b737-max8", "b737-max9", "b737-max10":
             family = "737 MAX"
             column = .yoke
             screens = basic
@@ -84,14 +91,14 @@ struct FlightCockpitLayout: Equatable {
             engines = 4
             console = profile.id == "b747-400" ? .boeingClassic : .boeingDigital
             reference = URL(string: "https://www.boeing.com/content/dam/boeing/v2/airports/acaps/747-8_Rev_E.pdf")
-        case "b757-200", "b767-300er":
+        case "b757-200", "b757-300", "b767-200er", "b767-300er", "b767-400er":
             family = "757 / 767"
             column = .yoke
             screens = [.attitude, .standby, .navigation, .engines]
             engines = 2
             console = .boeingClassic
             reference = boeing
-        case "b777-200er", "b777-300er":
+        case "b777-200er", "b777-200lr", "b777-300", "b777-300er":
             family = "777 系列"
             column = .yoke
             screens = wide

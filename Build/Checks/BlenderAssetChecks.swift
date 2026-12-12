@@ -21,7 +21,7 @@ struct BlenderAssetChecks {
             guard let url = library.url(key) else { throw Failure.invalid(key + " unpack failed") }
             return try Entity.load(contentsOf: url)
         }
-        try require(profiles.count == 28 && fleet.index.entries.count == profiles.count, "Fleet coverage")
+        try require(profiles.count == 49 && fleet.index.entries.count == profiles.count, "Fleet coverage")
         for spec in profiles {
             let type = spec.id
             let aircraft = try model(fleet, type)
@@ -30,9 +30,9 @@ struct BlenderAssetChecks {
             try require(abs(box.extents.x - length) < 0.08 && abs(box.extents.z - span) < 0.08 &&
                         abs(box.min.y + height) < 0.02, type + " axis, scale or gear height")
             var groups = ["Fuselage", "FuselageSection", "Doors", "Windows", "Interior", "CabinRoof", "CabinLiner",
-                          "Cockpit", "NoseGear", "Tail"] + ["Wing", "Flaps", "Spoilers", "Engine", "Rotor", "MainGear"]
+                          "LowerHold", "Cockpit", "NoseGear", "Tail"] + ["Wing", "Flaps", "Spoilers", "Engine", "Rotor", "MainGear"]
                 .flatMap { [$0 + "L", $0 + "R"] }
-            if spec.bodyAxles > 0 { groups += ["BodyGearL", "BodyGearR"] }
+            groups += spec.bodyGearNames
             if spec.engineCount == 4 { groups += ["EngineOuterL","EngineOuterR","RotorOuterL","RotorOuterR"] }
             if spec.deckCount == 2 { groups += ["UpperInterior","UpperCabinLiner"] }
             try require(spec.seatCount == spec.seatsByDeck.reduce(0,+) && spec.deckCount == spec.seatsByDeck.count,

@@ -111,12 +111,13 @@ private struct FlightSimulatorRouteMap: View, Equatable {
     @State private var userChoseViewpoint = false
     @State private var lastFollowUpdate: ContinuousClock.Instant?
 
-    private enum Viewpoint { case overview, follow, global, free }
+    private enum Viewpoint { case overview, follow, overflight, global, free }
 
     private struct TrackingState: Equatable {
         let progress: Double
         let groundPose: FlightGroundPose?
         let airAnchors: AirAnchors
+        let height: Double
         let isFlying: Bool
     }
 
@@ -166,7 +167,7 @@ private struct FlightSimulatorRouteMap: View, Equatable {
     private var palette: AtlasPalette { AtlasPalette(scheme, contrast: contrast) }
     private var mapVisible: Bool { isVisible && scrollVisible }
     private var trackingState: TrackingState {
-        TrackingState(progress: progress, groundPose: groundPose, airAnchors: airAnchors, isFlying: isFlying)
+        TrackingState(progress: progress, groundPose: groundPose, airAnchors: airAnchors, height: aircraft?.heightMeters ?? 0, isFlying: isFlying)
     }
 
     var body: some View {
@@ -304,6 +305,7 @@ private struct FlightSimulatorRouteMap: View, Equatable {
         let maximum = max(minimum, min(shortSide * 0.49, size.width * 0.39, 182))
         // The top-down model occupies about two thirds of its transparent rendering surface.
         let physical = max(profile.lengthM * projection.courseScale, profile.wingspanM * projection.spanScale) / 0.65
+        if viewpoint == .overflight { return min(maximum, max(minimum, min(130, shortSide * 0.36))) }
         let range = maximum - minimum
         guard range > 0, physical.isFinite else { return minimum }
         // A smooth shoulder keeps the aircraft readable at globe scale and leaves runway context at street scale.
@@ -313,7 +315,8 @@ private struct FlightSimulatorRouteMap: View, Equatable {
     private func aircraftBadge(heading: Double, width: CGFloat) -> some View {
         Group {
             if let aircraft {
-                FlightSimulatorMapAircraft(marker: aircraft, heading: heading)
+                FlightSimulatorMapAircraft(marker: aircraft, heading: heading, overflight: viewpoint == .overflight,
+                                           mapPitch: projection.cameraPitch)
                     .frame(width: width, height: width * 0.76)
             } else {
                 Image(systemName: "airplane")
@@ -366,6 +369,12 @@ private struct FlightSimulatorRouteMap: View, Equatable {
                 updateTrackingCamera(force: true)
             }
             .accessibilityIdentifier("simulator-globe-follow")
+            Button("立体飞越", systemImage: viewpoint == .overflight ? "checkmark" : "mountain.2.fill") {
+                userChoseViewpoint = true
+                viewpoint = .overflight
+                updateTrackingCamera(force: true)
+            }
+            .accessibilityIdentifier("simulator-globe-overflight")
             Button("全球视角", systemImage: viewpoint == .global ? "checkmark" : "network") {
                 userChoseViewpoint = true
                 viewpoint = .global
@@ -388,9 +397,14 @@ private struct FlightSimulatorRouteMap: View, Equatable {
         switch viewpoint {
         case .overview: "航线总览"
         case .follow: "跟随飞机"
+        case .overflight: "立体飞越"
         case .global: "全球视角"
         case .free: "自由浏览"
         }
+    }
+
+    private var overflightCamera: MapCamera {
+        arc.overflightCamera(at: progress, ground: groundPose, height: aircraft?.heightMeters ?? 0)
     }
 
     private func updateTrackingCamera(force: Bool) {
@@ -399,6 +413,7 @@ private struct FlightSimulatorRouteMap: View, Equatable {
         switch viewpoint {
         case .follow:
             target = arc.followCamera(at: progress, groundCoordinate: groundPose?.coordinate)
+        case .overflight: target = overflightCamera
         case .global:
             target = globalCamera
             if !force, FlightSimulatorArc.angularDistance(camera.value.centerCoordinate, target.centerCoordinate) < .pi / 90 {
@@ -410,10 +425,10 @@ private struct FlightSimulatorRouteMap: View, Equatable {
         let now = ContinuousClock.now
         // The jet is projected on each position sample. Drive the local camera
         // from that same sample instead of queuing 600 ms MapKit animations.
-        let interval: Duration = viewpoint == .follow ? .milliseconds(30) : .milliseconds(250)
+        let interval: Duration = viewpoint == .follow || viewpoint == .overflight ? .milliseconds(30) : .milliseconds(250)
         if !force, let lastFollowUpdate, lastFollowUpdate.duration(to: now) < interval { return }
         lastFollowUpdate = now
-        moveCamera(to: target, animated: viewpoint != .follow || (force && camera.value.distance > target.distance * 4))
+        moveCamera(to: target, animated: viewpoint == .global || (force && camera.value.distance > target.distance * 4))
     }
 
     private func reframeViewport() {
@@ -421,6 +436,7 @@ private struct FlightSimulatorRouteMap: View, Equatable {
         switch viewpoint {
         case .overview: moveCamera(to: overviewCamera, animated: false)
         case .global: moveCamera(to: globalCamera, animated: false)
+        case .overflight: moveCamera(to: overflightCamera, animated: false)
         case .follow:
             moveCamera(to: arc.followCamera(at: progress, groundCoordinate: groundPose?.coordinate), animated: false)
             lastFollowUpdate = ContinuousClock.now
@@ -461,6 +477,7 @@ private struct FlightSimulatorMapProjection: Equatable {
     var destination: CGPoint?
     var aircraft: CGPoint?
     var heading = 0.0
+    var cameraPitch = 0.0
     var courseScale = 0.0
     var spanScale = 0.0
 }
@@ -664,6 +681,7 @@ private struct FlightSimulatorNativeMap: UIViewRepresentable {
                 destination: visiblePoint(for: parent.destination, on: map, observer: observer),
                 aircraft: aircraft,
                 heading: (heading * 4).rounded() / 4,
+                cameraPitch: (Double(camera.pitch) * 4).rounded() / 4,
                 courseScale: ((body?.pointsPerMeter ?? 0) * 1_000).rounded() / 1_000,
                 spanScale: ((wing?.pointsPerMeter ?? 0) * 1_000).rounded() / 1_000
             )

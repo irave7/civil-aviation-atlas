@@ -20,6 +20,7 @@ struct FlightExplorationAircraft: View {
     var showsBackdrop = true
     var altitudeMeters: Double?
     var field: FlightAirfieldFrame?
+    var reliefFrame: FlightReliefFrame?
     var cockpit = false
     var followZoom: CGFloat = 1
     var separateSource = false
@@ -28,19 +29,45 @@ struct FlightExplorationAircraft: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scene: ExplorationAircraftScene?
+    @State private var drawableRevision = 0
+    @State private var settledViewport = CGSize.zero
     @State private var loadedField: (id: String, scenery: FlightAirfieldScenery)?
 
+    @State private var relief: FlightReliefSurface?
+    @State private var satelliteMix = 0.0
+    private var requestedAnchor: FlightReliefAnchor? {
+        guard let reliefFrame, field != nil || showsBackdrop || reliefFrame.forceTerrain || satelliteMix < 1 else { return nil }
+        return reliefFrame.anchor(field: field)
+    }
+
+    // During a tile change, keep the old mesh in its own coordinate system
+    // until the new one is ready. Never drag the ground along with the jet.
+    private var visibleSurface: FlightReliefSurface? {
+        guard let relief, let reliefFrame,
+              relief.anchor.center.distance(to: reliefFrame.pose) < relief.anchor.retentionRadius else { return nil }
+        return relief
+    }
+    private var terrainWeight: Double {
+        let weight = field?.visibility ?? 0
+        guard reliefFrame != nil else { return weight }
+        let t = min(1, max(0, ((altitudeMeters ?? 0) - 145) / 590))
+        return 1 - satelliteMix * (1 - weight * (1 - t*t*(3 - 2*t)))
+    }
     private var modelKey: String { "\(profile.id)|\(livery.id)|\(detailed)" }
     private var scenery: FlightAirfieldScenery? { loadedField?.id == field?.sceneID ? loadedField?.scenery : nil }
     private var fraction: Double { min(1, max(0, progress)) }
     private var sourceDescription: String? {
-        if field != nil { return scenery?.label ?? "三维机场" }
-        return showsBackdrop ? "模拟景观" : nil
+        if field != nil && terrainWeight > 0.02 {
+            return (scenery?.label ?? "三维机场") + (visibleSurface?.local == true ? " · 地形重建" : "")
+        }
+        if !showsBackdrop { return "Apple 地图 · 卫星地形" }
+        return visibleSurface == nil ? "模拟景观" : "离线三维地形 · NOAA / NASA"
     }
 
     var body: some View {
         VStack(spacing: 0) {
             canvas
+                .contentShape(.accessibility, Rectangle())
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("飞行三维画面")
                 .accessibilityIdentifier("simulator-exterior-canvas")
@@ -58,12 +85,45 @@ struct FlightExplorationAircraft: View {
             }
         }
         .clipped()
+        .contentShape(.accessibility, Rectangle())
         .accessibilityElement(children: .contain)
         .accessibilityLabel(["三维飞行外观", profile.displayName, livery.name,
                              field == nil ? nil : "三维机场", sourceDescription].compactMap { $0 }.joined(separator: "，"))
         .accessibilityValue(scene?.modelKey == modelKey && (field == nil || scenery != nil)
                             ? (gearDown ? "起落架放下" : "起落架收起") : "正在载入三维模型")
         .accessibilityIdentifier("exploration-aircraft-3d")
+        .task(id: showsBackdrop) {
+            // RealityKit writes are immediate. Advance the ground blend explicitly
+            // and retain the outgoing terrain even if a render callback arrives mid-turn.
+            let start = satelliteMix, end = showsBackdrop ? 0.0 : 1.0
+            guard start != end else { return }
+            let clock = ContinuousClock()
+            let begin = clock.now
+            while !Task.isCancelled {
+                let delta = begin.duration(to: clock.now).components
+                let seconds = Double(delta.seconds) + Double(delta.attoseconds) / 1e18
+                let t = min(1, seconds / 0.65)
+                satelliteMix = start + (end - start) * t * t * (3 - 2 * t)
+                if t >= 1 { break }
+                do { try await clock.sleep(for: .milliseconds(25)) } catch { return }
+            }
+        }
+        .task(id: requestedAnchor) {
+            guard let anchor = requestedAnchor, let atlas = FlightReliefAtlas.shared else {
+                relief = nil
+                return
+            }
+            if relief?.anchor == anchor { return }
+            let work = Task.detached(priority: .userInitiated) { () -> (FlightReliefMesh, CGImage)? in
+                guard let grid = FlightReliefMesh(anchor: anchor, atlas: atlas),
+                      let image = FlightReliefFinish.render(grid) else { return nil }
+                return (grid,image)
+            }
+            let result = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
+            guard !Task.isCancelled, let (grid,image) = result,
+                  let model = FlightReliefSurface(grid, image: image) else { return }
+            relief = model
+        }
         .task(id: field?.sceneID) {
             guard let field else {
                 loadedField = nil
@@ -99,13 +159,13 @@ struct FlightExplorationAircraft: View {
             let drift = reduceMotion ? 0.5 : fraction
             let altitude = altitudeMeters.map { $0.isFinite ? max(0, $0) : 0 }
             ZStack {
-                if showsBackdrop && (field?.visibility ?? 0) < 1 {
+                if showsBackdrop && visibleSurface == nil && (field?.visibility ?? 0) < 1 {
                     ExplorationAircraftBackdrop(progress: drift, altitudeMeters: altitude ?? 7_500 * sin(.pi * fraction))
                 }
-                if let field {
+                if field != nil || visibleSurface != nil {
                     LinearGradient(colors: [Color(sceneryHex: 0x5085A8), Color(sceneryHex: 0xD0DBCF)],
                                    startPoint: .top, endPoint: .bottom)
-                        .opacity(cockpit ? 1 : field.visibility)
+                        .opacity(terrainWeight)
                         .accessibilityHidden(true)
                 }
                 if let scene, scene.modelKey == modelKey {
@@ -117,16 +177,27 @@ struct FlightExplorationAircraft: View {
                     } update: { _ in
                         pose(scene, progress: altitude == nil ? drift : 0.5, aspect: aspect)
                     }
-                    .id(modelKey)
+                    .id("\(modelKey)|\(drawableRevision)")
+                    .accessibilityHidden(true)
                     .frame(width: drawableWidth, height: geometry.size.height)
                     .frame(width: geometry.size.width, height: geometry.size.height)
                     .clipped()
                     .transaction { $0.animation = nil }
                     .task(id: geometry.size) {
-                        // UIKit finishes rotating the drawable after SwiftUI lays it out.
-                        // A paused scene has no next flight tick to refresh the projection.
-                        do { try await Task.sleep(for: .milliseconds(460)) } catch { return }
+                        // A paused RealityView may retain a drawable with the pre-rotation
+                        // pixel size. Rebind just the renderer after the window settles.
+                        // The same aircraft, terrain, camera and flight state stay alive.
+                        let size = geometry.size
+                        let before = scene.poseTime
+                        guard size.width > 0, size.height > 0 else { return }
+                        if settledViewport == .zero { settledViewport = size; return }
+                        do { try await Task.sleep(for: .milliseconds(320)) } catch { return }
                         guard !Task.isCancelled else { return }
+                        let old = settledViewport
+                        settledViewport = size
+                        if before == scene.poseTime && (abs(old.width - size.width) > 1 || abs(old.height - size.height) > 1) {
+                            drawableRevision &+= 1
+                        }
                         scene.refreshProjection()
                     }
                 } else {
@@ -135,15 +206,17 @@ struct FlightExplorationAircraft: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .bottomLeading) {
-                if !separateSource, let sourceDescription {
+                if !cockpit, !separateSource, let sourceDescription {
                     Text(sourceDescription)
                         .font(AtlasTypography.font(.caption2, weight: .medium))
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(.white)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 5)
                         .background(.black.opacity(0.66), in: .capsule)
                         .padding(.horizontal, 8)
-                        .padding(.bottom, 6)
+                        .padding(.bottom, showsBackdrop || terrainWeight > 0.98 ? 6 : 28)
                         .accessibilityIdentifier("simulator-airfield-source")
                 }
             }
@@ -154,13 +227,15 @@ struct FlightExplorationAircraft: View {
     private func pose(_ scene: ExplorationAircraftScene, progress: Double, aspect: Float) {
         scene.pose(progress: progress, pitch: pitch, bank: bank, gear: gear, flap: flap, spoiler: spoiler,
                    fan: fan, clock: reduceMotion ? 0 : clock, angle: angle, aspect: aspect,
-                   field: field, scenery: scenery, cockpit: cockpit, zoom: Float(followZoom))
+                   field: field, scenery: scenery, surface: visibleSurface, frame: reliefFrame,
+                   terrainWeight: Float(terrainWeight), cockpit: cockpit, zoom: Float(followZoom))
     }
 }
 
 @MainActor
 private final class ExplorationAircraftScene {
     let modelKey: String
+    private(set) var poseTime = 0.0
     let world = Entity()
 
     private let camera = PerspectiveCamera()
@@ -169,6 +244,7 @@ private final class ExplorationAircraftScene {
     private let length: Float
     private let span: Float
     private weak var installedSite: Entity?
+    private weak var installedTerrain: Entity?
     private var opacity: Float = 1
     private let framingCorners: [SIMD3<Float>]
     private static let fieldOfView: Float = 34
@@ -197,19 +273,26 @@ private final class ExplorationAircraftScene {
 
     func refreshProjection() {
         camera.camera = PerspectiveCameraComponent(
-            near: 0.3, far: 24_000, fieldOfViewInDegrees: Self.fieldOfView,
+            near: 0.3, far: 108_000, fieldOfViewInDegrees: Self.fieldOfView,
             fieldOfViewOrientation: .vertical
         )
     }
 
     func pose(progress: Double, pitch: Double, bank: Double, gear: Float, flap: Float, spoiler: Float,
               fan: Float, clock: Double, angle: FlightChaseCamera, aspect: Float, field: FlightAirfieldFrame?,
-              scenery: FlightAirfieldScenery?, cockpit: Bool, zoom: Float) {
+              scenery: FlightAirfieldScenery?, surface: FlightReliefSurface?, frame: FlightReliefFrame?,
+              terrainWeight: Float, cockpit: Bool, zoom: Float) {
+        poseTime = clock
         if installedSite !== scenery?.root {
             installedSite?.removeFromParent()
             if let scenery { world.addChild(scenery.root) }
             installedSite = scenery?.root
             opacity = 1
+        }
+        if installedTerrain !== surface?.entity {
+            installedTerrain?.removeFromParent()
+            if let surface { world.addChild(surface.entity) }
+            installedTerrain = surface?.entity
         }
         let travel = Float(progress)
         let extent = max(length, span)
@@ -221,15 +304,29 @@ private final class ExplorationAircraftScene {
         exterior.update(gear: gear, flap: flap, spoiler: spoiler, fan: fan, clock: clock)
 
         aircraft.isEnabled = !cockpit
+        if frame != nil { aircraft.position = .zero }
+        let contact = aircraft.orientation.act(exterior.mainContact)
+        let matchesField = surface?.anchor.airport != nil && surface?.anchor.airport == field?.airport.id
+        scenery?.fallback.isEnabled = !matchesField
+        if let surface, let frame {
+            let terrain = surface.entity
+            let heading = matchesField ? (field?.heading ?? 0) : Float(frame.pose.heading)
+            let rotation = simd_quatf(angle: (heading + 90) * .pi / 180, axis: [0, 1, 0])
+            let loc = surface.anchor.offset(to: frame.pose)
+            let relative = SIMD3<Float>(loc.x, Float(frame.altitudeMSL) - surface.anchor.datum, loc.y)
+            let point = matchesField ? (field?.position ?? relative) : relative
+            terrain.orientation = rotation
+            terrain.position = rotation.act(-point) + [0, contact.y, 0]
+            terrain.components.set(OpacityComponent(opacity: terrainWeight))
+        }
         if let field, let site = installedSite {
             // Keep the camera in aircraft coordinates and apply the inverse heading to the entire site.
             let inverseHeading = simd_quatf(angle: (field.heading + 90) * .pi / 180, axis: [0, 1, 0])
             site.orientation = inverseHeading
             // Let the nose rise around the main bogies. Do not bury the rear wheels during rotation.
-            let contact = aircraft.orientation.act(exterior.mainContact)
             site.position = inverseHeading.act(-field.position) + [0, contact.y, 0]
             aircraft.position = .zero
-            let weight = cockpit ? 1 : Float(field.visibility)
+            let weight = min(terrainWeight, Float(field.visibility))
             if abs(weight - opacity) > 0.01 || (weight == 1 && weight != opacity) {
                 site.components.set(OpacityComponent(opacity: weight))
                 opacity = weight

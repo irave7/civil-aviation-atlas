@@ -25,7 +25,7 @@ import bpy
 from mathutils import Vector, Matrix
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT.parents[1] / "outputs/民航图鉴-1.8-Blender/客机"
+OUTPUT = ROOT.parents[1] / "outputs/民航图鉴-1.9-Blender/客机"
 TAU = 2 * pi
 
 
@@ -69,7 +69,16 @@ class Profile:
 
     @property
     def decks(self):
-        return 2 if self.body_axles else 1
+        return 2 if self.body in ("hump", "fullDeck") else 1
+
+    @property
+    def central_truck(self):
+        return self.decks == 1 and self.body_axles > 0
+
+    @property
+    def engine_count(self):
+        # The single-deck A340 and double-deck 747/A380 have distinct wheel layouts.
+        return 4 if self.central_truck or self.decks == 2 else 2
 
     @property
     def wide(self):
@@ -87,7 +96,7 @@ class Profile:
 
     @property
     def upper(self):
-        return (1.64 if self.hump else 1.24) if self.body_axles else None
+        return (1.64 if self.hump else 1.24) if self.decks == 2 else None
 
     @property
     def main_x(self):
@@ -96,7 +105,7 @@ class Profile:
     def aisle(self, deck=0):
         # Positive is the port aisle in app space. The asymmetric A220 uses a
         # displaced single aisle; both rows of a twin-aisle jet share fixed lanes.
-        if self.identifier=="a220-300": return .206
+        if self.identifier.startswith("a220-"): return .206
         if not self.wide or (deck and self.hump): return 0.
         if deck: return 1.03
         return round(self.width * .179, 3)
@@ -149,7 +158,7 @@ class Profile:
     def manifest(self, name):
         info = dict(id=self.identifier, model=name, file=name+".usdz", length=self.length,
                     span=self.span, height=self.height, ground=self.ground, mainGearX=self.main_x,
-                    seatCount=sum(zone.count for zone in self.zones), engineCount=4 if self.body_axles else 2,
+                    seatCount=sum(zone.count for zone in self.zones), engineCount=self.engine_count,
                     mainAxles=self.main_axles, bodyAxles=self.body_axles, deckCount=self.decks,
                     aisleZ=self.aisle(), upperDeckZ=self.upper, interiorCamera=self.camera(),
                     flapHinge=self.hinge(), spoilerHinge=self.hinge(spoiler=True),
@@ -188,11 +197,12 @@ def read_profiles():
     # A350-900 is modeled explicitly in Swift, outside the generic geometry table.
     for key in ("a350-900","a350-900ulr"):
         shapes[key] = '.tapered, .sharklet, 5.94, 5.96, 17.05, 8.2, .311, .354, .66, 2, 0, 1.89, 7.08, "Trent XWB-84"'
-    names = {"b737-max8":"B737-8", "b737-max9":"B737-9",
+    names = {**{f"b737-max{n}":f"B737-{n}" for n in range(7,11)},
+             "a319neo":"A319neo",
              **{f"a32{x}{tail}":f"A32{x}{tail}" for x in (0,1) for tail in ("neo","ceo")}}
     result = {}
     for entry in catalogue.split("AircraftProfile(")[1:]:
-        found = re.match(r'\s*id: "([^"]+)", modelName:[^\n]+manufacturer: \.(airbus|boeing|comac)',entry)
+        found = re.match(r'\s*id: "([^"]+)", modelName:[^\n]+manufacturer: \.(airbus|boeing|comac|embraer)',entry)
         if not found: continue
         key=found[1]
         length,span = map(float,re.search(r'lengthM: ([\d.]+), wingspanM: ([\d.]+)',entry).groups())
@@ -203,9 +213,11 @@ def read_profiles():
         clearance = re.search(r"groundClearance: ([\d.]+)",shape)
         ground=depth/2+(float(clearance[1]) if clearance else (2.05 if width>4.3 else 1.42))
         if key.startswith("b737"): ground=3.17
-        if key.startswith("a32") or key=="a319": ground=3.53
+        if key.startswith(("a32", "a31")): ground=3.53
         if key=="c919": ground=3.64
-        block = entry.split("], isIllustrative:",1)[0]
+        # Some profiles have multiple cabin() calls. Match only the first plan,
+        # including multiline helper calls such as the E195-E2 120-seat layout.
+        block = re.split(r"\], isIllustrative:|\]\)\s*,?\s*(?:cabin|deltaCabin)\(",entry,maxsplit=1)[0]
         block = re.sub(r'AircraftCabinZone\(label: ', 'zone(',block)
         block = re.sub(r'(numberOfRows|seatGroups|startM|endM): ', '',block).replace("partialLastRow: ", "last: ")
         zones=[]
@@ -217,13 +229,14 @@ def read_profiles():
                       int("deck: 1" in tail))
             assert len(zone.last)==len(zone.blocks) and all(a<=b for a,b in zip(zone.last,zone.blocks)), key
             zones.append(zone)
-        if not zones or (body_ax>0)!=(any(z.deck for z in zones)):
+        if not zones or (body in ("fullDeck","hump")) != any(z.deck for z in zones):
             raise ValueError(f"Check cabin zones in {key}")
         name=names.get(key,key.upper())
         result[name]=Profile(key,length,span,height,width,depth,nose,round(ground,4),er,el,root,chord,
                              sweep,int(ax),int(body_ax),body,tip,"flatNacelle: true" in shape,
                              "chevrons: true" in shape,tuple(zones))
-    if len(result)<28:
+    identifiers = re.findall(r'AircraftProfile\(\s*id: "([^"]+)"', catalogue)
+    if len(result) != len(identifiers) or set(identifiers) != {p.identifier for p in result.values()}:
         raise ValueError("Catalogue is incomplete. Check the Swift schema.")
     return result
 
@@ -398,7 +411,7 @@ class Aircraft:
         part = "FuselageSection"
         self.group(part)
         planes = ((0, 1, 1.91*self.nose_factor-self.origin), (0, -1, self.origin-4.27*self.tail_factor),
-                  (2, 1, self.p.floor-.039), (1, -1, .32))
+                  (2, 1, -self.h+.16), (1, -1, .32))
 
         def split(points, axis, direction, boundary):
             inside, outside = [], []
@@ -620,13 +633,29 @@ class Aircraft:
             for idx in range(1,door_count-1):
                 i=round(count*idx/(door_count-1))
                 self.door((stations[i]+stations[i+1])/2,sign,1)
-            if door_count==2 or "321" in self.name:
-                for i in (count//2-1,count//2):
+            if door_count==2 or self.name in {"A321neo","A321LR","A321XLR"}:
+                single = self.name in {"A318","A319","A319neo","A220-100","A220-300","B737-300",
+                                       "B737-500","B737-600","B737-700","E195-E2"}
+                for i in ([count//2] if single else [count//2-1,count//2]):
                     self.door(.5*(stations[i]+stations[i+1]),sign,.685)
             if self.p.decks==2:
                 end = self.upper_end()
                 for i in range(1 if self.p.hump else 3):
                     self.door(start+2.15+i*(end-start-3.8)/2,sign,.975,upper=True)
+        # Two lower-hold openings on the starboard side follow the curved shell.
+        for x in (self.p.length*.254, self.p.length*.713):
+            low = -self.h*.78
+            height = self.p.floor - low - .125
+            width = 2.34 if self.p.wide else 1.29
+            for side in (-1,1):
+                for i in range(8):
+                    line = [self.side(x+side*width/2,low+height*j/8,1,.026) for j in (i,i+1)]
+                    self.rod("Doors","Steel",*line,.017,5)
+            for h in (low,low+height):
+                self.rod("Doors","Steel",self.side(x-width/2,h,1,.026),
+                         self.side(x+width/2,h,1,.026),.017,5)
+            self.rod("Doors","Titanium",self.side(x-.135,low+.17,1,.028),
+                     self.side(x+.135,low+.17,1,.028),.043,5)
         z=1.01*self.tail_factor
         self.rod("Fuselage","Steel",(self.origin-.1,0,z),(self.origin,0,z),.159*self.tail_factor,18)
         for i,station in enumerate((.26*self.p.length,.464*self.p.length,.66*self.p.length)):
@@ -846,12 +875,21 @@ class Aircraft:
         join("Carbon",(d*.91,.425),(d*.911,.225))
         join("Titanium",(d*.911,.225),(d,.028))
         self.poly(part,"Rubber",ring(.601,.827),(-1,0,0))
+        # Turbine vanes form an annulus in the exhaust; keep them in the nacelle batch.
+        for i in range(20):
+            theta = TAU*i/20
+            pts = [(x+d*f,y+R*r*cos(theta+a),z+R*r*sin(theta+a)) for f,r,a in
+                   ((.913,.221,0),(.914,.415,.118),(.916,.415,.183),(.919,.221,.084))]
+            self.poly(part,"Steel",pts,(1,0,0))
         def blade(r,a,offset=0):
             return (x+.532+offset,y+R*r*cos(a),z+R*r*sin(a))
         for i in range(18):
             a=TAU*i/18
-            self.poly(rotor,"Titanium",[blade(.161,a-.08),blade(.45,a-.003,-.02),blade(.808,a+.25,.035),
-                                        blade(.81,a+.476),blade(.45,a+.165,-.028),blade(.162,a+.22)],(-1,0,0),True)
+            # Twisted fan sections. The back winding stays visible in an exploded view.
+            blade_lead = [blade(.161,a-.08),blade(.45,a-.003,-.02),blade(.808,a+.25,.035)]
+            blade_trail = [blade(.162,a+.22,.031),blade(.45,a+.165,.008),blade(.81,a+.476,.045)]
+            self.bridge(rotor,"Titanium",blade_lead,blade_trail,(-1,0,0),True,False)
+            self.bridge(rotor,"Steel",blade_lead,blade_trail,(1,0,0),True,False)
             self.rod(rotor,"Edge",blade(.42,a-.01,-.02),blade(.796,a+.248,.036),.007,4)
         self.rod(rotor,"Carbon",(x+.305,y,z),(x+.545,y,z),.054,20,R*.227)
         for i in range(21):
@@ -870,7 +908,7 @@ class Aircraft:
         self.rod(part,"Titanium",(x+.58,y+sign*R*.73,z+R*.71),(x+2.04,y+sign*R*.65,z+R*.71),.026,6)
 
     def gear(self, name, x, y, top, nose=False, body=False):
-        self.group(name,(x,y,top),parent="MainGear"+name[-1] if body else "AtlasAircraft")
+        self.group(name,(x,y,top),parent="MainGear"+name[-1] if body and not self.p.central_truck else "AtlasAircraft")
         z=-self.p.ground
         radius=(.476 if self.p.wide else .37) if nose else (.64 if self.p.wide else .574)
         axle=z+radius
@@ -981,7 +1019,7 @@ class Aircraft:
         placed=0
         zones=[zone for zone in self.p.zones if zone.deck==deck]
         for zone in zones:
-            business=sum(zone.blocks)<=4 and (wide or zone.blocks==(2,2))
+            business=sum(zone.blocks)<=4 and (wide or zone.blocks==(2,2) and self.name!="E195-E2")
             first=max(start+.296,zone.start)
             final=min(stop-.292,zone.end)
             pitch=(final-first)/zone.rows
@@ -1011,15 +1049,94 @@ class Aircraft:
                         self.box(group,paint,(x,y,floor+.414),(.529,width,.153))
                         self.cushion((x+.224,y,floor+.814),width,paint,group)
                         self.box(group,"Liner" if business else "Headrest",(x+.238,y,floor+1.198),(.119,width*.89,.182),.117)
+                        # Recessed backrest insert, stowed tray and latch are
+                        # flush patches, avoiding thousands of extra boxes.
+                        def patch(z0,z1,span,color,dx):
+                            pts=[(x+.224+.056+.117*(z-.814)+dx, y+t*width*span, floor+z)
+                                 for z,t in ((z0,-1),(z0,1),(z1,1),(z1,-1))]
+                            self.poly(group,color,pts,(1,0,0))
+                        if wide or self.name in {"A321XLR","A321LR"}:
+                            patch(.897,1.102,.39,"Carbon",.007)
+                            patch(.912,1.087,.35,"Screen",.009)
+                            patch(.926,.946,.26,"Turquoise",.011)
+                        patch(.582,.831,.38,"CabinTrim",.009)
+                        patch(.809,.854,.08,"Steel",.012)
                         if business and wide:
                             self.box(group,"CabinPanel",(x+.146,y-step*.48,floor+.756),(.716,.036,.853))
-                            self.box(group,"CabinTrim",(x+.298,y,floor+.893),(.031,width*.62,.31),.117)
+
                         self.box(group,"Carbon",(x,y-step*.5,floor+.607),(.385,.037,.046))
                     self.box(group,"Carbon",(x,(lo+hi+step*n)/2,floor+.607),(.385,.037,.046))
         assert placed==sum(zone.count for zone in zones),self.name
         self.fit_in_shell(group)
         if not deck:
             self.fit_in_shell("CabinRoof")
+
+    def lower_hold(self):
+        """Curved underfloor structure with separate forward and rear loading bays.
+
+        The visual guide shows the volume occupied by a wing box, bags and optional
+        auxiliary tank space. All station choices and load arrangements are illustrative.
+        """
+        part="LowerHold"
+        self.group(part)
+        floor, bottom = self.p.floor-.14, -.80*self.h
+        start,stop = self.deck_limits(0)
+        a = max(start+.44, self.p.length*.18)-self.origin
+        b = min(stop-.85, self.p.length*.797)-self.origin
+        # Use only the common cross-section of the tapered stations for straight rails.
+        def half(z):
+            return min(self.side(x+self.origin,z,1)[1] for x in (a,b))-.12
+        base, shoulder = half(bottom), half(floor)
+        depth = floor-bottom
+        middle = (a+b)/2
+        self.box(part,"Steel",(middle,0,bottom),(b-a,base*2,.059))
+        for side in (-1,1):
+            self.box(part,"Edge",(middle,base*side*.87,bottom+.041),(b-a,.065,.042))
+        count=round((b-a)/1.36)
+        for step in range(count+1):
+            x=a+(b-a)*step/count
+            self.box(part,"Titanium",(x,0,floor),(.082,2*shoulder,.065))
+            for side in (-1,1):
+                self.rod(part,"Edge",(x,base*side,bottom),(x,shoulder*side,floor),.025,5)
+        width=self.p.chord*self.p.length
+        front=max(a+1.29,(self.p.root+.072)*self.p.length-self.origin)
+        rear=min(b-1.29,front+width*.495)
+        self.box(part,"Titanium",((front+rear)/2,0,bottom+.50*depth),(rear-front,base*1.83,.89*depth))
+        for x in (a,front,rear,b):
+            self.box(part,"CabinTrim",(x,0,bottom+.47*depth),(.09,1.87*base,.91*depth))
+        # Distinguish the removable centre tanks in an LR illustration and
+        # the longer continuous rear volume of the XLR.
+        if self.name in {"A321LR","A321XLR"}:
+            units = 3 if self.name=="A321LR" else 1
+            span = 3.6 if units==3 else 4.45
+            for j in range(units):
+                x=rear+(j+.5)*span/units
+                self.box(part,"Turquoise",(x,0,bottom+.49*depth),(span/units-.094,1.76*base,.80*depth))
+                self.box(part,"Steel",(x,-.887*base,bottom+.49*depth),(.08,.023,.80*depth))
+            rear += span
+        for start,end in ((a,front),(rear,b)):
+            if self.p.wide:
+                # Trapezoidal cargo modules follow the narrowing lower shell.
+                units=int((end-start-.2)/1.52)
+                for i in range(units):
+                    x=start+.11+(i+.5)*1.52
+                    for side in (-1,1):
+                        def profile(dx):
+                            return [(x+dx,side*y,bottom+z*depth) for y,z in
+                                    ((.03,.12),(base*.83,.12),(shoulder*.874,.67),(shoulder*.874,.89),(.03,.89))]
+                        self.bridge(part,"CabinTrim",profile(-.71),profile(.71),normal=None)
+                        for sign in (-1,1):
+                            self.poly(part,"CabinSlate",profile(.71*sign),(sign,0,0))
+                        self.box(part,"AtlasAccent",(x,side*(shoulder*.874+.006),bottom+.796*depth),(1.02,.012,.056))
+            else:
+                for i in range(int((end-start-.22)/.72)):
+                    x=start+.48+i*.72
+                    for side in (-1,1):
+                        z=bottom+depth*(.31+.035*((i+side)%3))
+                        self.box(part,("Business","Steel","CabinSlate","Turquoise")[(i+side)%4],
+                                 (x,side*base*.459,z),(.64,base*.819,.457*depth))
+                        self.box(part,"Carbon",(x,side*base*.87,z),(.212,.022,.046))
+        self.fit_in_shell(part)
 
     def cockpit(self):
         # The forward flight deck has two seats, a glare shield, screens,
@@ -1031,16 +1148,33 @@ class Aircraft:
         for i in range(6):
             y=(i-2.5)*.375
             self.box("Cockpit","Screen",(x+2.916,y,.038),(.047,.312,.298),.211)
-            self.box("Cockpit","Turquoise",(x+2.948,y,.075),(.009,.24,.026),.211)
+            # Attitude horizon and luminous tapes on the outboard displays.
+            if i in (0,5):
+                self.box("Cockpit","CabinSky",(x+2.956,y,.112),(.011,.174,.091),.211)
+                self.box("Cockpit","Business",(x+2.937,y,.022),(.011,.174,.091),.211)
+                for k in range(3):
+                    self.box("Cockpit","Glow",(x+2.944+.007*k,y,.026+.033*k),(.008,.048+.019*k,.006),.211)
+            else:
+                self.box("Cockpit","Turquoise",(x+2.948,y,.075),(.009,.24,.026),.211)
+            for side in (-1,1):
+                self.box("Cockpit","Turquoise",(x+2.942,y+side*.121,.038),(.009,.017,.211),.211)
+            self.rod("Cockpit","Steel",(x+2.926,y,.256),(x+2.966,y,.256),.019,8)
             self.box("Cockpit","Glow",(x+2.965,y,.19),(.018,.121,.016))
         self.box("Cockpit","Titanium",(x+3.32,0,-.296),(1.44,.36,.593))
+        for j in range(self.p.engine_count):
+            pitch=.282/self.p.engine_count
+            y=(j-(self.p.engine_count-1)*.5)*pitch
+            self.rod("Cockpit","Titanium",(x+3.22,y,0),(x+3.15,y,.198),.018,8)
+            self.rod("Cockpit","Carbon",(x+3.15,y-pitch*.42,.198),(x+3.15,y+pitch*.42,.198),.041,9)
         for s in (-1,1):
+            for i in range(4):
+                for j in range(3):
+                    self.box("Cockpit","CabinTrim" if j != 1 else "Screen",
+                             (x+3.46+.067*i,s*(.032+.046*j),.011),(.048,.032,.024))
             self.box("Cockpit","Steel",(x+3.742,s*.669,-.278),(.661,.55,.261))
             self.box("Cockpit","Seat",(x+4.018,s*.669,.123),(.213,.55,.977),.15)
             self.box("Cockpit","Headrest",(x+4.045,s*.669,.614),(.19,.437,.214))
-            self.rod("Cockpit","Titanium",(x+3.22,s*.074,0),(x+3.15,s*.074,.198),.024,8)
-            self.rod("Cockpit","Carbon",(x+3.15,s*.115,.198),(x+3.15,s*.028,.198),.046,9)
-            if self.name.startswith("B"):
+            if self.name.startswith(("B","E")):
                 self.rod("Cockpit","Carbon",(x+3.103,s*.621,-.67),(x+3.22,s*.621,.067),.038)
                 self.box("Cockpit","Carbon",(x+3.22,s*.621,.067),(.038,.349,.034))
             else:
@@ -1189,6 +1323,7 @@ class Aircraft:
             self.cabin(deck)
             self.cabin_liner(deck)
         self.cockpit()
+        self.lower_hold()
         self.empennage()
         nose_x=4.71*self.nose_factor-self.origin
         self.gear("NoseGear",nose_x,0,-self.h*.75,True)
@@ -1199,9 +1334,12 @@ class Aircraft:
             self.wing(s,t)
             self.engine(s,t)
             self.gear("MainGear"+t,self.p.main_x,s*main_y,-self.h*.575)
-            if self.p.body_axles:
+            if self.p.engine_count == 4:
                 self.engine(s,t,outer=True)
+            if self.p.decks == 2:
                 self.gear("BodyGear"+t,self.p.main_x+2.94,s*1.78,-self.h*.83,body=True)
+        if self.p.central_truck:
+            self.gear("CenterGear",self.p.main_x+.75,0.,-self.h*.83,body=True)
         self.bake()
 
 
@@ -1339,15 +1477,16 @@ def verify_assets(folder, selected):
     rows = json.loads((folder/"aircraft-manifest.json").read_text())
     manifest = {row["model"]: row for row in rows}
     required = {"AtlasAircraft", "Fuselage", "FuselageSection", "Doors", "Windows", "Tail",
-                "Cockpit", "Interior", "CabinRoof", "CabinLiner", "NoseGear"}
+                "Cockpit", "Interior", "LowerHold", "CabinRoof", "CabinLiner", "NoseGear"}
     required.update(stem + side for stem in ("Wing","Flaps","Spoilers","Engine","Rotor","MainGear")
                     for side in ("L","R"))
-    extras = {"UpperInterior", "UpperCabinLiner", "EngineOuterL", "EngineOuterR",
-              "RotorOuterL", "RotorOuterR", "BodyGearL", "BodyGearR"}
+    outer = {"EngineOuterL", "EngineOuterR", "RotorOuterL", "RotorOuterR"}
+    double_deck = {"UpperInterior", "UpperCabinLiner", "BodyGearL", "BodyGearR"}
     total, decks = 0, 0
     for name in selected:
         data = manifest[name]
         assert data == PROFILES[name].manifest(name), f"Stale aircraft metadata for {name}"
+        assert (data["upperDeckZ"] is not None) == (data["deckCount"] == 2), name
         path = folder / data["file"]
         metadata = json.loads(path.with_suffix(".json").read_text())
         assert all(metadata[key] == value for key, value in data.items()), name
@@ -1355,8 +1494,12 @@ def verify_assets(folder, selected):
         stage = subprocess.check_output(["usdcat",str(path)],text=True)
         assert 'upAxis = "Y"' in stage and 'metersPerUnit = 1' in stage, name
         nodes = set(re.findall(r'def Xform "([^"]+)"', stage))
-        expected = required | extras if data["engineCount"] == 4 else required
+        expected = required.copy()
+        if data["engineCount"] == 4: expected.update(outer)
+        if data["deckCount"] == 2: expected.update(double_deck)
+        if PROFILES[name].central_truck: expected.add("CenterGear")
         assert expected <= nodes, (name, expected-nodes)
+        assert not (nodes-expected) & (outer | double_deck | {"CenterGear"}), name
         assert all(color in stage for color in CUSTOM), name
 
         # Blender writes each mesh's local extent. Reapply the absolute pivot from
@@ -1396,6 +1539,10 @@ def verify_assets(folder, selected):
             z = min((obj.matrix_world @ Vector(v)).z for obj in children if obj.type=="MESH"
                     for v in obj.bound_box)
             assert abs(z + data["ground"]) < .003, (name,gear,z)
+        hold = [obj.matrix_world @ v.co for obj in bpy.data.objects["LowerHold"].children
+                if obj.type == "MESH" for v in obj.data.vertices]
+        assert hold and min(v.z for v in hold) > -PROFILES[name].depth/2, name
+        assert max(v.z for v in hold) <= PROFILES[name].floor-.05, name
         for deck in range(data["deckCount"]):
             pose = data["upperInteriorCamera" if deck else "interiorCamera"]
             target = Vector((pose["x"],-pose["z"],pose["y"]))

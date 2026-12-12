@@ -262,6 +262,20 @@ struct FlightSimulatorArc: Equatable {
         return MapCamera(centerCoordinate: coordinate(at: center), distance: distance)
     }
 
+    /// Follow the local tangent even while the great circle crosses ±180°.
+    /// The aircraft's projected centre stays on its coordinate. A range tied to
+    /// height avoids the old continent-scale jump just after leaving a runway.
+    func overflightCamera(at progress: Double, ground: FlightGroundPose?, height: Double) -> MapCamera {
+        let h = height.isFinite ? min(15_000, max(0,height)) : 0
+        let t = min(1, h / 9_000)
+        let tilt = 54 - 15 * t * t * (3 - 2 * t)
+        let sample = ground ?? pose(at: progress)
+        let distance = 1_250 + 3.4 * h
+        let center = CLLocationCoordinate2D(latitude: sample.latitude, longitude: sample.longitude)
+        return MapCamera(centerCoordinate: center, distance: distance,
+                         heading: FlightGroundPose.normalize(sample.heading), pitch: tilt)
+    }
+
     func followCamera(at progress: Double, groundCoordinate: CLLocationCoordinate2D?) -> MapCamera {
         let localDistance = 1_750.0
         if let groundCoordinate {

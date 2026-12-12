@@ -1,5 +1,5 @@
 enum AdditionalAircraftCatalog {
-    static let profiles = featured + airbusExpansion + boeingExpansion
+    static let profiles = featured + airbusExpansion + boeingExpansion + moreAirbus + moreBoeing
 
     private static let featured: [AircraftProfile] = [
         AircraftProfile(
@@ -375,6 +375,227 @@ enum AdditionalAircraftCatalog {
         )
     ]
 
+    // Length and span follow the linked manufacturer's representative variant.
+    // The seat blocks are original reference layouts for comparing aircraft.
+    private static let moreAirbus: [AircraftProfile] = [
+        AircraftProfile(
+            id: "a220-100", modelName: "A220-100", manufacturer: .airbus, series: "A220 系列 · 短机身型",
+            description: "A220-100 比 A220-300 短 3.7 米。经济舱每排五个座位，过道略偏向左侧。近看时可以比较左右两边的座位数量。",
+            lengthM: 35.00, wingspanM: 35.10, rangeDescription: "空客公布的航程约 6,700 公里。",
+            configurations: [sample(112, [
+                zone("前舱", 3, [2, 2], 5.9, 9.3),
+                zone("经济舱", 20, [2, 3], 10.2, 28.9)
+            ])],
+            sources: [AtlasSource(title: "空中客车 · A220-100 技术数据", url: "https://www.aircraft.airbus.com/en/aircraft/a220/a220-100")]
+        ),
+        AircraftProfile(
+            id: "a318", modelName: "A318-100", manufacturer: .airbus, series: "A320ceo 系列 · 最短机身型",
+            description: "这是 A320 系列中机身最短的一款。它保留了六座一排的经济舱，在机翼端部可以看到向上和向下伸出的翼尖翼栅。",
+            lengthM: 31.40, wingspanM: 34.10, rangeDescription: "空客 2019 年资料列出的航程约 5,750 公里。",
+            configurations: [sample(107, [
+                zone("前舱", 2, [2, 2], 5.9, 8.1),
+                zone("经济舱", 17, [3, 3], 9.0, 25.3, last: [2, 1])
+            ])],
+            sources: [AtlasSource(title: "空中客车 · A318 机场规划尺寸", url: "https://www.aircraft.airbus.com/sites/g/files/jlcbta126/files/2025-01/AC_A318_0624.pdf"),
+                      AtlasSource(title: "空中客车 · 2019 年机型资料", url: "https://www.airbus.com/sites/g/files/jlcbta136/files/2021-06/20200323_AirbusSE_2019RegistrationDocument.pdf")]
+        ),
+        AircraftProfile(
+            id: "a319neo", modelName: "A319neo", manufacturer: .airbus, series: "A320neo 系列 · 短机身型",
+            description: "A319neo 与 A319 的机身长度相同。切换到侧面比较发动机短舱，再从正前方观察向上弯曲的鲨鳍翼梢。",
+            lengthM: 33.84, wingspanM: 35.80, rangeDescription: "空客公布的航程约 6,950 公里。",
+            configurations: [sample(132, [
+                zone("前舱", 3, [2, 2], 5.9, 9.2),
+                zone("经济舱", 20, [3, 3], 10.1, 27.9)
+            ])],
+            sources: [airbusNarrowbody]
+        ),
+        AircraftProfile(
+            id: "a321lr", modelName: "A321LR", manufacturer: .airbus, series: "A321neo 系列 · 远程型",
+            description: "A321LR 可以在机身下部加装附加中央油箱。剖开机身，查看地板下三段青色的示意体块，再与 A321XLR 的连续油箱比较。",
+            lengthM: 44.51, wingspanM: 35.80, rangeDescription: "空客列出的三附加油箱方案约 7,400 公里。",
+            configurations: [sample(184, [
+                zone("商务舱", 4, [2, 2], 6.1, 11.9),
+                zone("经济舱", 28, [3, 3], 13.0, 38.2)
+            ])],
+            sources: [airbusNarrowbody, a321Range]
+        ),
+        AircraftProfile(
+            id: "a321xlr", modelName: "A321XLR", manufacturer: .airbus, series: "A321neo 系列 · 超远程型",
+            description: "与 A321LR 相比，A321XLR 把后部中央油箱整合进机身结构。拆开下层货舱观察青色区域，再比较前舱与经济舱的座椅间距。",
+            lengthM: 44.51, wingspanM: 35.80, rangeDescription: "空客公布的航程约 8,700 公里。",
+            configurations: [sample(166, [
+                zone("商务舱", 8, [1, 1], 6.1, 16.4),
+                zone("经济舱", 25, [3, 3], 17.6, 38.2)
+            ])],
+            sources: [airbusNarrowbody, a321Range]
+        ),
+        AircraftProfile(
+            id: "a330-800", modelName: "A330-800", manufacturer: .airbus, series: "A330neo 系列 · 短机身远程型",
+            description: "A330-800 与 A330-900 共用 64 米翼展和两台 Trent 7000 发动机。机身短约 4.8 米，双通道客舱中部依然可布置四个并排的座位。",
+            lengthM: 58.82, wingspanM: 64.00, rangeDescription: "空客列出的不同重量版本航程约 13,600 至 15,000 公里。",
+            configurations: [sample(256, [
+                zone("商务舱", 6, [1, 2, 1], 7.6, 17.3),
+                zone("经济舱", 29, [2, 4, 2], 18.6, 49.8)
+            ])],
+            sources: [airbusA330]
+        ),
+        AircraftProfile(
+            id: "a340-300", modelName: "A340-300", manufacturer: .airbus, series: "A340 系列 · 四发双通道",
+            description: "与外形相近的 A330-300 相比，A340-300 的左右翼下各有两台发动机。机身正下方还有一组双轮起落架，适合在仰视或拆分模式下观察。",
+            lengthM: 63.70, wingspanM: 60.30, rangeDescription: "空客母公司 2010 年资料列出的最大航程约 13,700 公里。",
+            configurations: [sample(295, [
+                zone("商务舱", 6, [2, 2, 2], 7.6, 17.0),
+                zone("经济舱", 33, [2, 4, 2], 18.3, 54.8, last: [1, 1, 1])
+            ])],
+            sources: [a340Range, AtlasSource(title: "空中客车 · A340-200 / -300 机场规划", url: "https://www.aircraft.airbus.com/sites/g/files/jlcbta126/files/2025-12/AC_A340-200-300_20251201.pdf")]
+        ),
+        AircraftProfile(
+            id: "a340-500", modelName: "A340-500", manufacturer: .airbus, series: "A340 系列 · 四发超远程型",
+            description: "与 A340-300 对照，可以看到加长的机身、更大的发动机和更宽的翼展。中央起落架改成两根轮轴、四个轮胎。",
+            lengthM: 67.80, wingspanM: 63.45, rangeDescription: "空客母公司 2010 年资料列出的最大航程约 16,700 公里。",
+            configurations: [sample(313, [
+                zone("头等舱", 2, [1, 2, 1], 7.7, 12.0),
+                zone("商务舱", 7, [2, 2, 2], 13.1, 23.8),
+                zone("经济舱", 33, [2, 4, 2], 25.0, 59.0, last: [2, 3, 2])
+            ])],
+            sources: [a340Range, a340Long]
+        ),
+        AircraftProfile(
+            id: "a340-600", modelName: "A340-600", manufacturer: .airbus, series: "A340 系列 · 四发加长型",
+            description: "四台 Trent 500 发动机分布在两侧机翼下方。机身长约 75 米，客舱仍只有一层，可以与双层的 A380 比较载客空间。",
+            lengthM: 75.30, wingspanM: 63.45, rangeDescription: "空客母公司 2010 年资料列出的最大航程约 14,600 公里。",
+            configurations: [sample(380, [
+                zone("头等舱", 2, [1, 2, 1], 7.7, 12.0),
+                zone("商务舱", 6, [2, 2, 2], 13.0, 22.5),
+                zone("经济舱", 42, [2, 4, 2], 23.7, 66.4)
+            ])],
+            sources: [a340Range, a340Long]
+        )
+    ]
+
+    private static let moreBoeing: [AircraftProfile] = [
+        AircraftProfile(
+            id: "b737-300", modelName: "737-300", manufacturer: .boeing, series: "经典 737 · 基础型",
+            description: "经典 737 的三个机身长度版本共用较短的机翼。下部略扁的发动机短舱紧贴机翼前缘，翼尖采用早期的平直构型。",
+            lengthM: 33.40, wingspanM: 28.88, rangeDescription: "按波音历史资料中的满客图估读，约 2,250 海里。",
+            configurations: [sample(125, [
+                zone("前舱", 3, [2, 2], 5.9, 9.4),
+                zone("经济舱", 19, [3, 3], 10.3, 27.2, last: [2, 3])
+            ])],
+            sources: [boeingClassic, boeingPlanning]
+        ),
+        AircraftProfile(
+            id: "b737-400", modelName: "737-400", manufacturer: .boeing, series: "经典 737 · 加长型",
+            description: "737-400 比 737-300 长约三米。比较机翼上方的出口数量，再从俯视角度查看加长部分给客舱留下的空间。",
+            lengthM: 36.40, wingspanM: 28.88, rangeDescription: "按波音历史资料中的满客图估读，约 1,950 海里。",
+            configurations: [sample(150, [
+                zone("前舱", 3, [2, 2], 5.9, 9.3),
+                zone("经济舱", 23, [3, 3], 10.1, 30.4)
+            ])],
+            sources: [boeingClassic, boeingPlanning]
+        ),
+        AircraftProfile(
+            id: "b737-500", modelName: "737-500", manufacturer: .boeing, series: "经典 737 · 短机身型",
+            description: "737-500 是经典 737 三款客机中机身最短的型号。与 737-600 的长度很接近，俯视时两者的翼展差异尤其明显。",
+            lengthM: 31.01, wingspanM: 28.88, rangeDescription: "按波音历史资料中的满客图估读，约 2,200 海里。",
+            configurations: [sample(105, [
+                zone("前舱", 3, [2, 2], 5.9, 9.0),
+                zone("经济舱", 16, [3, 3], 9.9, 24.8, last: [1, 2])
+            ])],
+            sources: [boeingClassic, boeingPlanning]
+        ),
+        AircraftProfile(
+            id: "b737-600", modelName: "737-600", manufacturer: .boeing, series: "新一代 737 · 短机身型",
+            description: "737-600 使用新一代 737 的大翼展机翼。图中采用不带翼梢小翼的构型，从正上方能看到翼展比机身长度还大。",
+            lengthM: 31.24, wingspanM: 34.32, rangeDescription: "按波音历史资料中的满客图估读，约 3,050 海里。",
+            configurations: [sample(105, [
+                zone("前舱", 3, [2, 2], 5.9, 9.2),
+                zone("经济舱", 16, [3, 3], 10.1, 25.1, last: [1, 2])
+            ])],
+            sources: [boeingClassic, boeingPlanning]
+        ),
+        AircraftProfile(
+            id: "b737-max7", modelName: "737 MAX 7", manufacturer: .boeing, series: "737 MAX 系列 · 短机身型",
+            description: "按波音公开的 737-7 设计尺寸绘制。它保留 MAX 系列的分叉翼梢和发动机短舱锯齿后缘。可以和 MAX 10 比较机翼前后的座位排数。",
+            lengthM: 35.60, wingspanM: 35.90, rangeDescription: "波音公布的设计航程约 7,040 公里。",
+            configurations: [sample(144, [
+                zone("前舱", 3, [2, 2], 5.9, 9.2),
+                zone("经济舱", 22, [3, 3], 10.0, 29.5)
+            ])],
+            sources: [boeingMax, boeingPlanning]
+        ),
+        AircraftProfile(
+            id: "b737-max10", modelName: "737 MAX 10", manufacturer: .boeing, series: "737 MAX 系列 · 加长型",
+            description: "按波音公开的 737-10 设计尺寸绘制。与 MAX 7 相比，翼展基本相同，机身加长约 8.2 米，机翼后方能容纳更多座位。",
+            lengthM: 43.80, wingspanM: 35.90, rangeDescription: "波音公布的设计航程约 5,740 公里。",
+            configurations: [sample(198, [
+                zone("前舱", 3, [2, 2], 5.9, 9.6),
+                zone("经济舱", 31, [3, 3], 10.5, 37.7)
+            ])],
+            sources: [boeingMax, boeingPlanning]
+        ),
+        AircraftProfile(
+            id: "b757-300", modelName: "757-300", manufacturer: .boeing, series: "757 系列 · 加长单通道",
+            description: "757-300 的机身长约 54 米，客舱仍为单通道。展开主起落架，可以看到较长的支柱和每侧两根轮轴。图中采用原型翼尖。",
+            lengthM: 54.43, wingspanM: 38.06, rangeDescription: "按波音历史资料中的满客图估读，约 3,250 海里。",
+            configurations: [sample(240, [
+                zone("前舱", 6, [2, 2], 6.3, 13.0),
+                zone("经济舱", 36, [3, 3], 14.2, 47.7)
+            ])],
+            sources: [boeingPlanning, boeingClassic]
+        ),
+        AircraftProfile(
+            id: "b767-200er", modelName: "767-200ER", manufacturer: .boeing, series: "767 系列 · 短机身延程型",
+            description: "宽体的 767-200ER 机身比 757-300 更短，客舱却有两条通道。示意座舱按波音交付新闻中的 174 座总数设计。",
+            lengthM: 48.51, wingspanM: 47.57, rangeDescription: "波音 2000 年交付资料列出的航程约 12,250 公里。",
+            configurations: [sample(174, [
+                zone("商务舱", 5, [2, 2, 2], 7.3, 15.6),
+                zone("经济舱", 21, [2, 3, 2], 16.9, 40.3, last: [1, 2, 1])
+            ])],
+            sources: [boeingPlanning, AtlasSource(title: "波音 · 767-200ER 交付资料", url: "https://boeing.mediaroom.com/2000-11-10-Continental-Takes-Delivery-Of-First-Boeing-767-200ER-Jetliner")]
+        ),
+        AircraftProfile(
+            id: "b767-400er", modelName: "767-400ER", manufacturer: .boeing, series: "767 系列 · 加长延程型",
+            description: "767-400ER 采用向后伸展的翼尖。客舱参考达美航空公开的 238 座方案，由前至后可见四个不同的座位分区。",
+            lengthM: 61.37, wingspanM: 51.92, rangeDescription: "达美公布的机队航程约 9,688 公里。",
+            configurations: [deltaCabin(238, "四分区", [
+                zone("商务舱", 9, [1, 2, 1], 7.5, 20.6, last: [1, 0, 1]),
+                zone("尊尚经济舱", 4, [2, 2, 2], 21.6, 25.8, last: [1, 0, 1]),
+                zone("舒适经济区", 4, [2, 3, 2], 26.8, 30.6),
+                zone("主客舱", 23, [2, 3, 2], 31.6, 53.1, last: [1, 0, 1])
+            ])],
+            sources: [boeingPlanning, deltaSeatMap("767-400ER", "boeing/767-400er")]
+        ),
+        AircraftProfile(
+            id: "b777-200lr", modelName: "777-200LR", manufacturer: .boeing, series: "777 系列 · 超远程型",
+            description: "与 777-200ER 相比，777-200LR 的翼尖更加后掠，发动机短舱也更大。机翼下每组主起落架有三根轮轴，共六个轮胎。",
+            lengthM: 63.70, wingspanM: 64.80, rangeDescription: "波音公布的航程约 15,740 公里。",
+            configurations: [sample(302, [
+                zone("商务舱", 7, [2, 2, 2], 8.8, 20.8),
+                zone("经济舱", 26, [3, 4, 3], 22.1, 54.0)
+            ])],
+            sources: [boeingPlanning, AtlasSource(title: "波音 · 777-200LR 技术规格", url: "https://www.boeing.com/commercial/777")]
+        ),
+        AircraftProfile(
+            id: "b777-300", modelName: "777-300", manufacturer: .boeing, series: "777 系列 · 加长型",
+            description: "相比 777-300ER，早期的 777-300 使用较短的普通翼尖。它能在长机身内布置高密度的双通道客舱，图中按 3–4–3 排列经济舱。",
+            lengthM: 73.86, wingspanM: 60.93, rangeDescription: "全日空日本国内线构型列出的航程约 3,800 公里，实际航程随载重变化。",
+            configurations: [sample(414, [
+                zone("前舱", 4, [2, 2, 2], 8.8, 15.0),
+                zone("经济舱", 39, [3, 4, 3], 16.4, 64.1)
+            ])],
+            sources: [boeingPlanning, AtlasSource(title: "全日空 · 777-300 日本国内线技术规格", url: "https://www.ana.co.jp/ja/jp/guide/prepare/seatmap/domestic/773/")]
+        )
+    ]
+
+    private static let boeingPlanning = AtlasSource(title: "波音 · 客机机场规划手册，第二章外形尺寸", url: "https://www.boeing.com/commercial/airports/plan-manuals")
+    private static let boeingMax = AtlasSource(title: "波音 · 737 MAX 家族技术规格", url: "https://www.boeing.com/commercial/737max")
+    private static let boeingClassic = AtlasSource(title: "波音 · 经典 737 客运机型与满载航程对比图", url: "https://www.boeing.com/content/dam/boeing/boeingdotcom/company/about_bca/startup/pdf/historical/737-classic-passenger.pdf")
+
+    private static let a321Range = AtlasSource(title: "空中客车 · A321XLR 后部中央油箱示意", url: "https://mediaassets.airbus.com/pm_38_783_783363-wsxt73f9tl.pdf?fileName=a321xlr-whitepaper-2026.pdf")
+    private static let a340Range = AtlasSource(title: "EADS · 2010 年各型 A340 的尺寸、载客量及航程", url: "https://www.airbus.com/sites/default/files/2021-07/eads-2010-registration-document.pdf")
+    private static let a340Long = AtlasSource(title: "空中客车 · A340-500 / -600 机场规划", url: "https://www.aircraft.airbus.com/sites/g/files/jlcbta126/files/2025-12/AC_A340-500-600.pdf")
+
     private static let airbusNarrowbody = AtlasSource(
         title: "空中客车 · A320 系列尺寸与技术数据（2026 年 6 月）",
         url: "https://mediaassets.airbus.com/pm_38_914_914157-tlwvtuuhjj.pdf?fileName=airbus-a320-family-facts-and-figures-june-2026.pdf"
@@ -385,6 +606,10 @@ enum AdditionalAircraftCatalog {
     private static let boeingReference = AtlasSource(title: "波音 · 民用飞机技术参考指南", url: "https://www.boeing.com/productstory/Commercial_Airplanes_Reference_Guide.pdf")
     private static let boeing787 = AtlasSource(title: "波音 · 787 系列技术规格", url: "https://www.boeing.com/commercial/787")
     private static let americanFleet = AtlasSource(title: "美国航空 · 机队及分舱容量", url: "https://www.aa.com/web/i18n/travel-info/experience/planes/planes.html")
+
+    private static func sample(_ count: Int, _ zones: [AircraftCabinZone]) -> AircraftConfiguration {
+        cabin("reference", "图鉴示例", "\(count) 座示意布局", "用于对比座位分区与机身比例，排布由图鉴设计。", zones)
+    }
 
     private static func deltaSeatMap(_ model: String, _ path: String) -> AtlasSource {
         AtlasSource(title: "达美航空 · \(model) 公开座位图", url: "https://www.delta.com/us/en/aircraft/\(path)")

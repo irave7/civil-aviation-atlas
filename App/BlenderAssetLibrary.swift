@@ -16,6 +16,10 @@ struct BlenderAssetLibrary {
         let length, span, ground, mainGearX: Float
         let seatCount, engineCount, deckCount, bodyAxles: Int
         let seatsByDeck: [Int]
+        var bodyGearNames: [String] {
+            guard bodyAxles > 0 else { return [] }
+            return deckCount == 1 ? ["CenterGear"] : ["BodyGearL", "BodyGearR"]
+        }
         let flapHinge, spoilerHinge: [Float]?
         let interiorCamera: Camera
         let upperInteriorCamera: Camera?

@@ -25,7 +25,7 @@ import shapely as geo
 from mathutils import Vector
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE.parents[2] / 'outputs' / '民航图鉴-1.8-Blender' / '机场'
+OUT = HERE.parents[2] / 'outputs' / '民航图鉴-1.9-Blender' / '机场'
 SUPPLEMENT = HERE/'Catalogs/airport-terminal-supplements.json'
 COVERAGE = HERE/'Catalogs/airport-coverage.csv'
 PRIORITY = 'PEK PVG CAN SZX CTU TFU FOC HKG HND LHR JFK LAX DXB CDG FRA AMS SHA PKX SIN'.split()
@@ -86,9 +86,24 @@ def data(supplement):
     # These generic studies are explicitly separate from recorded footprints.
     # A subsequently verified outline always takes precedence.
     studies=load(HERE/'Catalogs/airport-terminal-illustrations.json',{}).get('airports',{})
-    for code,items in studies.items():
+    general=load(HERE/'Catalogs/airport-ga-illustrations.json',{}).get('airports',{})
+    if set(general).intersection(studies):
+        raise ValueError('Overlapping teaching layers')
+    for code,items in {**studies,**general}.items():
         existing = sites.get(code,[])+buildings.get(code,[])
         if not any(f.get('area') and f['kind']=='terminal' for f in existing):
+            if code in general:
+                # Mirror AirportSiteCatalog.runways' diagram coordinates only in the
+                # editable study. Never export such placements as measured runways.
+                airport=locations[code]
+                if airport.get('civilUse')!='通用机场' or airport['type']!='small_airport':
+                    raise ValueError('Not a civil fixed-wing field: '+code)
+                for index,r in enumerate(airport['runways']):
+                    if not all(r.get(k) is not None for k in ('lat','lon','heading')):
+                        r.setdefault('lat',airport['lat']-230*index/110750)
+                        r.setdefault('lon',airport['lon'])
+                        r.setdefault('heading',int(re.match(r'\d+',r['id'])[0])*10)
+                        r['status']='Illustration; position and heading schematic.'
             for item in items:
                 if item.get('provenance')!='illustrative':
                     raise ValueError('Unlabelled illustration for '+code)
@@ -105,9 +120,9 @@ def data(supplement):
 
 def pair(out,key,objects,shell):
     inside = [o for o in objects if o.get('feature_id')==shell[0]['feature_id']
-              and o.name.endswith(('_Floor','_Trusses','_Furnishings'))]
+              and o.name.endswith(geo_model.INTERIOR_SUFFIXES)]
     pivot = shell[0].location.copy()
-    sizes = {}
+    sizes = dict(nodes=[o.name.rsplit('_',1)[-1] for o in shell+inside])
     try:
         for obj in shell+inside:
             obj.location=(0,0,0)
@@ -131,7 +146,9 @@ def build(out,code,db,digest):
     features = db['airport-site-layouts']['airports'].get(code,[])+db['airport-building-layouts']['airports'].get(code,[])
     source = {f['id']:f.get('provenance','osm') for f in features if f['kind']=='terminal'}
     info['terminal_provenance'] = source
-    if 'illustrative' in source.values():
+    if any(key.startswith('ga-study-') for key in source):
+        info['credits'] += ' | CAAC civil field catalog. Service room, strip position and heading illustrative.'
+    elif 'illustrative' in source.values():
         info['credits'] += ' | Terminal layout is illustrative, not measured.'
     elif 'inferred' in source.values():
         info['credits'] += ' | Building footprint recorded, passenger-terminal use inferred.'
@@ -255,6 +272,11 @@ def previews(out,code,features,location):
     u,v = geo_model.layout_axes(code,shape)
     up = geo_model.UP
     direction = {'PEK':Vector((-.36,-1,.55)),'LHR':Vector((-.95,-.66,.58))}.get(code,-v-.32*u+.75*up)
+    if shape.area<3000:
+        canopy = next((o for o in group.all_objects if o.get('feature_id')==fid and o.name.endswith('_Portal')),None)
+        if canopy:
+            front = geo_model.xy((Vector(canopy.bound_box[0])+Vector(canopy.bound_box[6]))/2)
+            direction = front.normalized()-.43*u+.49*up
     rot = (-direction).to_track_quat('-Z','Y')
     coords = [rot.inverted() @ (obj.matrix_world @ point.co - pivot) for obj in group.all_objects
               if obj.get('feature_id')==fid and obj.name.endswith(('_Roof','_Facade')) for point in obj.data.vertices]
@@ -268,7 +290,20 @@ def previews(out,code,features,location):
             if obj.name.endswith('_Roof'):
                 obj.hide_render = True
         target = pivot+Vector((bay[0],-bay[1],1.2))+3.2*u-1.6*v
-        geo_model.frame(target,-.50*u-v+.40*up,18.2,True)
+        # A full-size hall's telephoto shot would end up outside the walls of
+        # a service room. Shorten the focal length and keep the framing intact.
+        sight = (-.50*u-v+.40*up).normalized()
+        geo_model.frame(target,sight,18.2,True)
+        for lens in (49,40,35,28,24,20,17,14,12,10):
+            camera = target+sight*(18.2*lens/36)
+            if shape.contains(geo.LineString([(target.x,target.y),(camera.x,camera.y)])):
+                scene.camera.data.lens = lens
+                scene.camera.location = camera
+                break
+        else:
+            for obj in group.all_objects:
+                if obj.name.endswith(('_Portal','_Facade')):
+                    obj.hide_render=True
         geo_model.render(directory/(code+'-Inside.png'))
 
 
@@ -304,12 +339,13 @@ def main():
     order = list(dict.fromkeys(args.codes or [k for k in priority if k in rows]))
     order = [key for key in order if int.from_bytes(hashlib.sha256(key.encode()).digest()[:4],'big')%args.workers==args.worker]
     errors = {}
+    algorithm = hashlib.sha256(Path(__file__).read_bytes()+(HERE/'blender-airport.py').read_bytes()).hexdigest()
     start = time.monotonic()
     for i,code in enumerate(order,1):
         try:
             if code not in rows:
                 raise ValueError('No documented terminal: '+code)
-            digest = hashlib.sha256(json.dumps([rows[code],locations[code]],sort_keys=True).encode()).hexdigest()
+            digest = hashlib.sha256(json.dumps([algorithm,rows[code],locations[code]],sort_keys=True).encode()).hexdigest()
             report = load(out/'Reports'/(code+'.json'),{})
             if not args.force and report.get('signature')==digest and (out/'Projects'/(code+'.blend')).is_file() and all(
                     (out/cat/f'{code}-{fid}.usdz').is_file() for cat in ('Shells','Interiors') for fid in report['parts']):

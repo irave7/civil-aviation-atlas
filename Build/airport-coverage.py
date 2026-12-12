@@ -332,7 +332,7 @@ def write_csv(path, rows, fields, bom=False):
 
 def scope_for(a, caac):
     ident, code = a["id"], a["countryCode"]
-    if ident in caac or ident in ("LSG", "ZWLT"):
+    if ident in caac or ident in ("LSG", "ZWLT", "ZZH"):
         return "CN"
     if code in ("HK", "MO", "TW"):
         return None if ident == "RCSQ" else code

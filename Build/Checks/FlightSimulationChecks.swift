@@ -274,6 +274,10 @@ enum FlightSimulationChecks {
                                                                  meters: arrival ? -distance : distance)
                         let offset = FlightSimulatorArc.angularDistance(arc.coordinate(at: f), expected) * 6_371_000
                         try require(offset < 0.01, "Air path missed the runway axis.")
+                        let hover = arc.overflightCamera(at: f, ground: nil, height: distance/12)
+                        try require(FlightSimulatorArc.angularDistance(hover.centerCoordinate, expected) < 1e-8 &&
+                                    abs(FlightGroundPose.headingChange(from: hover.heading, to: course)) < 0.25 &&
+                                    hover.pitch > 30 && hover.distance >= 1250, "Overflight view lost the runway axis.")
                         let camera = arc.followCamera(at: f, groundCoordinate: nil)
                         try require(FlightSimulatorArc.angularDistance(camera.centerCoordinate, expected) < 1e-8,
                                     "The following camera and the jet did not share the same point.")

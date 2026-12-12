@@ -8,6 +8,7 @@ struct FlightSimulatorCockpit<Terrain: View>: View {
     let taxiing: Bool
     let showsTerrain: Bool
     let showsAirfield: Bool
+    let satellite: Bool
     @ViewBuilder let terrain: Terrain
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -44,7 +45,7 @@ struct FlightSimulatorCockpit<Terrain: View>: View {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(profile.modelName).font(.system(.headline, design: .monospaced).weight(.bold))
-                    let mode = showsAirfield ? "三维机场" : (showsTerrain ? "实景地形" : "模拟前视")
+                    let mode = showsAirfield ? "三维机场" : (showsTerrain ? (satellite ? "卫星地形" : "离线三维地形") : "模拟前视")
                     Text(runway.map { "\($0) · \(mode)" } ?? mode)
                         .font(AtlasTypography.font(.caption))
                         .foregroundStyle(.white.opacity(0.78))
@@ -70,7 +71,7 @@ struct FlightSimulatorCockpit<Terrain: View>: View {
         .clipped()
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(profile.displayName) 驾驶舱前视")
-        .accessibilityValue(showsAirfield ? "三维机场" : (showsTerrain ? "实景地形" : "模拟前视"))
+        .accessibilityValue(showsAirfield ? "三维机场" : (showsTerrain ? (satellite ? "卫星地形" : "离线三维地形") : "模拟前视"))
         .accessibilityIdentifier("simulator-cockpit-view")
     }
 }
@@ -193,9 +194,8 @@ struct FlightCockpitControls: View {
                 .font(AtlasTypography.font(.subheadline))
                 .foregroundStyle(.white.opacity(0.78))
             instrumentPanel
-            console
-                .disabled(assisted)
-            Text("按公开的机型布局重绘。仪表和开关联动本航程。")
+            if !assisted { console }
+            Text("按公开的机型布局重绘。仪表与航程同步。")
                 .font(AtlasTypography.font(.footnote))
                 .foregroundStyle(.white.opacity(0.77))
             if let reference = layout.reference {
@@ -302,120 +302,16 @@ struct FlightCockpitControls: View {
     }
 
     private var console: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ControlColumn(column: layout.column, pitch: $flight.pitch, bank: $flight.bank)
-            VStack(alignment: .leading, spacing: 6) {
-                Text("推力 \(read(flight.throttle))%").font(AtlasTypography.font(.subheadline, weight: .semibold))
-                throttleQuadrant
-                Slider(value: $flight.throttle, in: 0...100) { Text("推力") }
-                    .accessibilityIdentifier("cockpit-throttle")
-                    .accessibilityValue("\(read(flight.throttle))%")
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                Text("襟翼卡位").font(AtlasTypography.font(.subheadline, weight: .semibold))
-                Picker("襟翼卡位", selection: $flight.flaps) {
-                    ForEach(FlightSimulation.Flaps.allCases) { flap in Text(flap.title).tag(flap) }
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("cockpit-flaps")
-            }
-            deckSwitch("起落架", systemImage: "arrow.down.to.line", active: flight.gearDown, id: "gear") {
-                flight.gearDown.toggle()
-            }
-            .disabled(flight.onGround && flight.gearDown)
-            deckSwitch("驻车刹车", systemImage: "parkinglight", active: flight.brake, id: "brake") {
-                flight.brake.toggle()
-            }
-            if flight.canUseReverseThrust {
-                deckSwitch("反推", systemImage: "arrow.uturn.backward", active: flight.reverseThrust, id: "reverse") {
-                    flight.reverseThrust.toggle()
-                }
-            }
-        }
-    }
-
-    private var throttleQuadrant: some View {
-        GeometryReader { geometry in
-            let travel = max(0, geometry.size.height - 15)
-            HStack(spacing: 5) {
-                ForEach(0..<layout.engines, id: \.self) { _ in
-                    Capsule().fill(.black.opacity(0.55))
-                        .overlay(alignment: .bottom) {
-                            Capsule()
-                                .fill(.linearGradient(colors: [.white.opacity(0.92), .gray], startPoint: .top, endPoint: .bottom))
-                                .frame(height: 15)
-                                .offset(y: -travel * flight.throttle / 100)
-                        }
-                }
-            }
-            .padding(.horizontal, 10)
-            .contentShape(.rect)
-            .gesture(DragGesture(minimumDistance: 0).onChanged { value in
-                flight.throttle = min(100, max(0, 100 * (geometry.size.height - value.location.y) / geometry.size.height))
-            })
-        }
-        .frame(maxWidth: 160)
-        .frame(height: 58)
-        .padding(5)
-        .background(.black.opacity(0.18), in: .rect(cornerRadius: 8))
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityHidden(true)
-    }
-
-    private func deckSwitch(_ label: String, systemImage: String, active: Bool, id: String,
-                            action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        VStack(spacing: 12) {
             HStack {
-                Label(label, systemImage: systemImage)
-                Spacer(minLength: 7)
-                Text(active ? "已设" : "解除")
-                    .font(AtlasTypography.font(.caption, weight: .semibold))
-                    .foregroundStyle(active ? instrumentInk : .white.opacity(0.74))
+                FlightDeckThrottle(flight: $flight, engines: layout.engines, assisted: false)
+                    .frame(width: 78, height: 112)
+                Spacer(minLength: 4)
+                FlightDeckStick(flight: $flight, column: layout.column, assisted: false)
+                    .frame(width: 112, height: 112)
             }
-            .font(AtlasTypography.font(.subheadline, weight: .semibold))
-            .padding(.horizontal, 9)
-            .frame(minHeight: 44)
-            .background(.black.opacity(0.26), in: .rect(cornerRadius: 7))
+            FlightLeverBank(flight: $flight, prefix: "cockpit")
         }
-        .buttonStyle(.plain)
-        .accessibilityValue(active ? "已设" : "解除")
-        .accessibilityIdentifier("cockpit-\(id)")
     }
-
     private func read(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(0))) }
-}
-
-private struct ControlColumn: View {
-    let column: FlightCockpitLayout.Column
-    @Binding var pitch: Double
-    @Binding var bank: Double
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(column.rawValue).font(AtlasTypography.font(.subheadline, weight: .semibold))
-            GeometryReader { geometry in
-                let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
-                ZStack {
-                    RoundedRectangle(cornerRadius: 8).fill(.black.opacity(0.32))
-                    Image(systemName: column == .sideStick ? "joystick" : "steeringwheel")
-                        .font(.system(size: 32, weight: .semibold))
-                        .rotationEffect(.degrees(column == .sideStick ? 0 : bank))
-                        .position(x: center.x + bank * 0.82, y: center.y - pitch * 0.70)
-                }
-                .contentShape(.rect)
-                .gesture(DragGesture(minimumDistance: 0).onChanged { touch in
-                    bank = min(30, max(-30, (touch.location.x - center.x) * 60 / geometry.size.width))
-                    pitch = min(20, max(-20, (center.y - touch.location.y) * 40 / geometry.size.height))
-                })
-            }
-            .frame(maxWidth: 170)
-            .frame(height: 72)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityHidden(true)
-            Slider(value: $pitch, in: -20...20) { Text("俯仰") }
-                .accessibilityIdentifier("cockpit-pitch")
-            Slider(value: $bank, in: -30...30) { Text("横滚") }
-                .accessibilityIdentifier("cockpit-bank")
-        }
-    }
 }

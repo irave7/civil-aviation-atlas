@@ -8,13 +8,17 @@ final class FlightAirfieldScenery {
     private typealias Facade = AirfieldConstruction.Facade
 
     let root = Entity()
+    let fallback = Entity()
     let label: String
 
     init(airport: Airport, runway: Runway?, route: FlightGroundRoute?) {
         let batch = Batch()
-        // The local ground extends beyond the far plane, including on wide screens.
-        batch.quad([-40_000, -0.30, -40_000], [-40_000, -0.30, 40_000],
-                   [40_000, -0.30, 40_000], [40_000, -0.30, -40_000], .islandGrass)
+        // Retain a full grass plane only until the georeferenced terrain is ready.
+        let ground = Batch()
+        ground.quad([-40_000, -0.30, -40_000], [-40_000, -0.30, 40_000],
+                    [40_000, -0.30, 40_000], [40_000, -0.30, -40_000], .islandGrass)
+        ground.install(on: fallback, label: "flight-base", surfaceAxis: [1, 0])
+        root.addChild(fallback)
         let length = Float(route?.runwayLengthM ?? runway?.lengthM ?? 3000)
         let width = Float(runway?.widthM.flatMap { (5...150).contains($0) ? $0 : nil } ?? 45)
         let bearing = route.map { Float($0.runwayHeading) } ?? 90
@@ -23,6 +27,12 @@ final class FlightAirfieldScenery {
         let threshold = route.map { Self.offset($0.threshold, airport: airport) } ?? -along * (length * 0.5)
         var ends = runway?.id.split(separator: "/").map(String.init) ?? []
         if ends.count == 2, route?.directionName == ends.last { ends.reverse() }
+        // Keep the close grass texture alongside the runway. Do not cover mountains
+        // or coastlines with one flat square when looking back over the airport.
+        let edge = SIMD2(-along.y, along.x) * max(145,width * 3)
+        let near = threshold - along * 170, far = threshold + along * (length + 170)
+        func turf(_ xy: SIMD2<Float>) -> SIMD3<Float> { [xy.x, -0.27, xy.y] }
+        batch.quad(turf(near-edge), turf(far-edge), turf(far+edge), turf(near+edge), .islandGrass, twoSided: true)
         AirfieldConstruction.pave(from: threshold, along: along, length: length, width: width, names: ends, batch: batch)
         var structureNote = " · 示意航站楼"
         var hasStructures = false

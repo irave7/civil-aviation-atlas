@@ -14,7 +14,7 @@ struct FlightSimulatorBackdrop: View {
     let pose: FlightGroundPose
     let heightMeters: Double
     let viewpoint: Viewpoint
-    let onReady: () -> Void
+    let onReady: (Bool) -> Void
 
     var body: some View {
         #if !MAINLAND_DISTRIBUTION || MAINLAND_APPROVED_MAPS
@@ -35,7 +35,7 @@ private struct FlightSimulatorTerrainMap: UIViewRepresentable {
     let pose: FlightGroundPose
     let heightMeters: Double
     let viewpoint: FlightSimulatorBackdrop.Viewpoint
-    let onReady: () -> Void
+    let onReady: (Bool) -> Void
 
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -94,10 +94,10 @@ private struct FlightSimulatorTerrainMap: UIViewRepresentable {
             heading = course < 0 ? course + 360 : course
             pitch = CGFloat(tilt)
             distance = eyeHeight / cos(radians)
-            // Place the forward camera's eye over the moving aircraft instead of behind the map target.
-            center = isCockpit
-                ? FlightSimulatorArc.offset(from: pose.coordinate, course: heading, meters: eyeHeight * tan(radians))
-                : pose.coordinate
+            // The line of sight intersects the ground beyond the aircraft. Targeting
+            // the point straight beneath it dragged the map backwards during climb.
+            let ahead = (isCockpit ? eyeHeight : height) * tan(radians)
+            center = FlightSimulatorArc.offset(from: pose.coordinate, course: heading, meters: ahead)
         }
 
         var camera: MKMapCamera {
@@ -110,7 +110,7 @@ private struct FlightSimulatorTerrainMap: UIViewRepresentable {
 
         func differs(from earlier: Self) -> Bool {
             let headingDifference = abs(heading - earlier.heading)
-            return movedMeters(from: earlier) > max(2, earlier.distance * 0.008)
+            return movedMeters(from: earlier) > max(1, earlier.distance * 0.002)
                 || abs(distance - earlier.distance) > max(1.5, earlier.distance * 0.018)
                 || min(headingDifference, 360 - headingDifference) > 0.75
                 || abs(pitch - earlier.pitch) > 0.5
@@ -123,17 +123,17 @@ private struct FlightSimulatorTerrainMap: UIViewRepresentable {
         private var lastApplied: ContinuousClock.Instant?
         private var pendingFrame: TerrainFrame?
         private var updateTask: Task<Void, Never>?
-        private var onReady: (() -> Void)?
+        private var onReady: ((Bool) -> Void)?
         private var ready = false
 
         fileprivate func update(_ next: TerrainFrame, on map: MKMapView,
-                                onReady: @escaping () -> Void) {
+                                onReady: @escaping (Bool) -> Void) {
             self.onReady = onReady
             pendingFrame = next
             guard updateTask == nil, lastFrame.map({ next.differs(from: $0) }) ?? true else { return }
 
             // Give the initial scene a chance to render before following a running simulation.
-            let interval: Duration = !ready ? .milliseconds(480) : .milliseconds(66)
+            let interval: Duration = !ready ? .milliseconds(480) : .milliseconds(33)
             let deadline = lastApplied.map { $0 + interval } ?? clock.now
             guard deadline > clock.now else {
                 applyFrame(on: map)
@@ -168,10 +168,16 @@ private struct FlightSimulatorTerrainMap: UIViewRepresentable {
             map.setCamera(next.camera, animated: false)
         }
 
+        func mapViewDidFailLoadingMap(_ mapView: MKMapView, withError error: Error) {
+            guard ready, (error as? URLError)?.code != .cancelled else { return }
+            ready = false
+            Task { @MainActor [weak self] in self?.onReady?(false) }
+        }
+
         func mapViewDidFinishRenderingMap(_ mapView: MKMapView, fullyRendered: Bool) {
             guard fullyRendered, !ready, lastFrame != nil, mapView.window != nil, !mapView.bounds.isEmpty else { return }
             ready = true
-            Task { @MainActor [weak self] in self?.onReady?() }
+            Task { @MainActor [weak self] in self?.onReady?(true) }
         }
     }
 }

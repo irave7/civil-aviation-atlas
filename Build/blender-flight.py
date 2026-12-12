@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Assemble two editable, time-compressed shots from a Blender aircraft and two airport models.
 
-Run blender-airport.py and blender-aircraft.py first. By default the 1.8 aircraft
+Run blender-airport.py and blender-aircraft.py first. By default the 1.9 aircraft
 directory contains the individual blend and JSON pairs; the airport directory holds
 Projects/*.blend and Reports/*.json. Older flat inputs also work. For example:
 
@@ -22,7 +22,7 @@ import bpy
 from mathutils import Vector as V
 
 
-BASE = Path(__file__).resolve().parents[3] / 'outputs' / '民航图鉴-1.8-Blender'
+BASE = Path(__file__).resolve().parents[3] / 'outputs' / '民航图鉴-1.9-Blender'
 FPS = 24
 SECONDS = 18
 CUT = 1 + SECONDS * FPS
@@ -92,7 +92,9 @@ def flight_rig(dimensions, root):
     fans = ['RotorL','RotorR']
     if dimensions.get('engineCount',2) == 4:
         fans += ['RotorOuterL','RotorOuterR']
-    if dimensions.get('bodyAxles',0):
+    if dimensions.get('bodyAxles',0) and dimensions.get('deckCount') == 1:
+        gears.append('CenterGear')
+    elif dimensions.get('bodyAxles',0):
         for side in 'LR':
             name = 'BodyGear'+side
             obj = bpy.data.objects[name]
@@ -146,12 +148,12 @@ def animate_rig(gears, fans, surfaces, arrival, t, gear, flaps, spoilers, frame)
         if not arrival:
             if name == 'NoseGear':
                 deployed = 1-smooth(t,13.03,15.10)
-            elif name.startswith('Body'):
+            elif name.startswith('Body') or name == 'CenterGear':
                 deployed = 1-smooth(t,13.48,15.75)
         swing = radians(77)*(1-deployed)
         if name == 'NoseGear':
             rotation = (0,swing,0)
-        elif name.startswith('Body'):
+        elif name.startswith('Body') or name == 'CenterGear':
             rotation = (0,-swing,0)
         else:
             rotation = (swing*(1 if name.endswith('L') else -1),0,0)

@@ -77,7 +77,7 @@ HCJ,CN,HCJ,ZGHC,CN,河池金城江机场,Hechi Jinchengjiang Airport,24.804344,1
 HCZ,CN,HCZ,ZGCZ,CN,郴州北湖机场,Chenzhou Beihu Airport,25.753419,112.845404,2,w964476819|w964476825,0,verified,,2,0,existing,郴州/北湖,0,1,1,,
 HDG,CN,HDG,ZBHD,CN,邯郸机场,Handan Airport,36.524824,114.424126,2,w772790524|w772790531,0,verified,,2,0,existing,邯郸,0,1,1,,
 HEK,CN,HEK,ZYHE,CN,黑河瑷珲机场,Heihe Aihui Airport,50.171621,127.308884,1,w225605761,0,verified,,0,1,osm_aeroway,黑河/瑷珲,0,1,1,,
-HET,CN,HET,ZBHH,CN,呼和浩特白塔国际机场,Hohhot Baita International Airport,40.849658,111.824598,2,w1237685745|w182329046,0,verified,,2,0,existing,呼和浩特/白塔,0,1,1,,
+HET,CN,HET,ZBHH,CN,呼和浩特盛乐国际机场,Hohhot Shengle International Airport,40.479722,111.573056,1,w1567470910,0,verified,,1,0,existing,呼和浩特/白塔,0,2,2,,
 HFE,CN,HFE,ZSOF,CN,合肥新桥国际机场,Hefei Xinqiao International Airport,31.98779,116.9769,1,w358286263,0,verified,,1,0,existing,合肥/新桥,0,1,1,,
 HGH,CN,HGH,ZSHC,CN,杭州萧山国际机场,Hangzhou Xiaoshan International Airport,30.23609,120.428865,9,r16330394|w1021974959|w1165474208|w1168236196|w775893371|w775893373|w775893374|w775896972|w776023304,0,verified,,9,0,existing,杭州/萧山,0,2,2,,
 HIA,CN,HIA,ZSSH,CN,淮安涟水国际机场,Huai'an Lianshui Airport,33.792712,119.126657,1,w183940276,0,verified,,1,0,existing,淮安/涟水,0,1,1,,
@@ -271,6 +271,7 @@ ZQZ,CN,ZQZ,ZBZJ,CN,张家口宁远机场,Zhangjiakou Ningyuan Airport,40.738664,
 ZUH,CN,ZUH,ZGSD,CN,珠海金湾机场,Zhuhai Jinwan Airport,22.006399,113.375999,2,ov-5d7975fd-2716-4747-8595-2239a50d24ae|w140576961,0,verified,,2,0,existing,珠海/金湾,0,1,1,,
 ZWLT,CN,,ZWLT,CN,巴音郭楞轮台机场,Bayingolin Luntai Airport,41.58622,84.28966,0,,0,missing,,0,0,,,0,1,1,,查到机坪与滑行道，未查到明确的航站楼外轮廓。
 ZYI,CN,ZYI,ZUZY,CN,遵义新舟机场,Zunyi Xinzhou Airport,27.810723,107.247189,1,w863661340,0,verified,,1,0,existing,遵义/新舟,0,1,1,,
+ZZH,CN,ZZH,ZSZF,CN,枣庄翼云机场,Zaozhuang Yiyun Airport,34.9074,117.408,1,w1496536726,0,verified,,1,0,existing,,0,1,1,,
 HKG,HK,HKG,VHHH,HK,香港国际机场,Hong Kong International Airport,22.31184,113.914862,5,w1204348925|w155502514|w280213853|w393009711|w772085062,0,verified,,5,0,existing,,0,3,3,,
 AAC,INTL,AAC,HEAR,EG,阿里什国际机场,El Arish International Airport,31.055324,33.827964,0,,0,missing,,0,0,,,0,2,2,,当前公开源未匹配到可确认的客运航站楼外轮廓。
 AAE,INTL,AAE,DABB,DZ,拉巴赫·比塔特机场,Annaba Rabah Bitat Airport,36.826781,7.81334,2,w341055053|w341055482,0,verified,,0,2,osm_aeroway,,0,2,2,,

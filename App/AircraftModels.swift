@@ -1159,7 +1159,8 @@ private extension AircraftBuilder {
         let cockpitMask: Bool
 
         var hasUpperDeck: Bool { body == .fullDeck || body == .hump }
-        var fourEngines: Bool { hasUpperDeck }
+        var hasCenterGear: Bool { bodyAxles > 0 && !hasUpperDeck }
+        var fourEngines: Bool { hasUpperDeck || hasCenterGear }
         var groundY: Float { -(bodyHeight / 2 + groundClearance) }
         var upperFloorY: Float { body == .fullDeck ? 1.08 : 1.86 }
         var cabinFloorY: Float { hasUpperDeck ? -1.10 : -bodyHeight * 0.21 }
@@ -1167,6 +1168,46 @@ private extension AircraftBuilder {
 
         init?(_ id: String) {
             switch id {
+            case "a220-100":
+                self.init(.tapered, .canted, 3.50, 3.70, 11.50, 5.9, 0.325, 0.304, 0.40, 1, 0, 1.28, 4.10, "Pratt & Whitney PW1500G")
+            case "a318":
+                self.init(.rounded, .fence, 3.95, 4.14, 12.56, 5.5, 0.287, 0.377, 0.43, 1, 0, 1.11, 3.48, "CFM56-5B 或 Pratt & Whitney PW6000")
+            case "a319neo":
+                self.init(.rounded, .sharklet, 3.95, 4.14, 11.76, 5.5, 0.301, 0.351, 0.43, 1, 0, 1.28, 4.20, "CFM LEAP-1A 或 Pratt & Whitney PW1100G-JM")
+            case "a321lr":
+                self.init(.rounded, .sharklet, 3.95, 4.14, 11.76, 5.5, 0.348, 0.307, 0.43, 1, 0, 1.28, 4.20, "CFM LEAP-1A 或 Pratt & Whitney PW1100G-JM")
+            case "a321xlr":
+                self.init(.rounded, .sharklet, 3.95, 4.14, 11.76, 5.5, 0.348, 0.307, 0.43, 1, 0, 1.28, 4.20, "CFM LEAP-1A 或 Pratt & Whitney PW1100G-JM")
+            case "a330-800":
+                self.init(.rounded, .sharklet, 5.64, 5.65, 17.39, 7.4, 0.295, 0.355, 0.66, 2, 0, 1.83, 7.01, "Rolls-Royce Trent 7000")
+            case "a340-300":
+                self.init(.rounded, .canted, 5.64, 5.65, 16.91, 7.4, 0.310, 0.335, 0.66, 2, 1, 1.14, 4.30, "CFM56-5C")
+            case "a340-500":
+                self.init(.rounded, .canted, 5.64, 5.65, 17.53, 7.4, 0.311, 0.343, 0.66, 2, 2, 1.49, 5.92, "Rolls-Royce Trent 500")
+            case "a340-600":
+                self.init(.rounded, .canted, 5.64, 5.65, 17.30, 7.4, 0.330, 0.313, 0.66, 2, 2, 1.49, 5.92, "Rolls-Royce Trent 500")
+            case "b737-300":
+                self.init(.pointed, .plain, 3.76, 4.04, 11.13, 6.05, 0.308, 0.320, 0.46, 1, 0, 1.03, 3.36, "CFM56-3", flatNacelle: true)
+            case "b737-400":
+                self.init(.pointed, .plain, 3.76, 4.04, 11.13, 6.05, 0.322, 0.294, 0.46, 1, 0, 1.03, 3.36, "CFM56-3", flatNacelle: true)
+            case "b737-500":
+                self.init(.pointed, .plain, 3.76, 4.04, 11.13, 6.05, 0.299, 0.344, 0.46, 1, 0, 1.03, 3.36, "CFM56-3", flatNacelle: true)
+            case "b737-600":
+                self.init(.pointed, .plain, 3.76, 4.04, 12.57, 6.05, 0.295, 0.374, 0.46, 1, 0, 1.09, 3.63, "CFM56-7B", flatNacelle: true)
+            case "b737-max7":
+                self.init(.pointed, .split, 3.76, 4.04, 12.30, 6.05, 0.311, 0.327, 0.46, 1, 0, 1.18, 4.05, "CFM LEAP-1B", flatNacelle: true, chevrons: true)
+            case "b737-max10":
+                self.init(.pointed, .split, 3.76, 4.04, 12.30, 6.05, 0.341, 0.267, 0.46, 1, 0, 1.18, 4.05, "CFM LEAP-1B", flatNacelle: true, chevrons: true)
+            case "b757-300":
+                self.init(.tapered, .plain, 3.76, 4.01, 13.56, 6.65, 0.352, 0.253, 0.51, 2, 0, 1.36, 5.16, "Rolls-Royce RB211-535 或 Pratt & Whitney PW2000", groundClearance: 2.20)
+            case "b767-200er":
+                self.init(.rounded, .plain, 5.03, 5.42, 15.85, 7.3, 0.296, 0.388, 0.57, 2, 0, 1.60, 6.20, "GE CF6-80C2 或 Pratt & Whitney PW4000")
+            case "b767-400er":
+                self.init(.rounded, .raked, 5.03, 5.42, 16.87, 7.3, 0.333, 0.306, 0.57, 2, 0, 1.60, 6.20, "GE CF6-80C2 或 Pratt & Whitney PW4000")
+            case "b777-200lr":
+                self.init(.pointed, .raked, 6.20, 6.15, 18.51, 8.65, 0.302, 0.365, 0.71, 3, 0, 2.02, 8.04, "GE Aerospace GE90-110B1")
+            case "b777-300":
+                self.init(.pointed, .plain, 6.20, 6.15, 18.50, 8.65, 0.317, 0.325, 0.71, 3, 0, 1.77, 7.18, "GE90、Pratt & Whitney PW4000 或 Rolls-Royce Trent 800")
             case "a220-300":
                 self.init(.tapered, .canted, 3.50, 3.70, 11.50, 5.9, 0.341, 0.275, 0.40, 1, 0, 1.28, 4.10, "Pratt & Whitney PW1500G")
             case "a319":
@@ -1815,7 +1856,7 @@ private extension AircraftBuilder {
             children.append(part("main-gear-\(names.0)", "\(names.1)主起落架", "circle.circle", "每组 \(spec.mainAxles * 2) 个轮胎。\(desc)",
                                  entity: wings, focus: p(primaryX, ground + 1.34, primaryZ * side), distance: 8.5,
                                  bounds: [Float(spec.mainAxles) * bar * 2 + 1, 3.8, 2.5], explode: [2.2, -2.7, side * 3.1]))
-            if spec.bodyAxles > 0 {
+            if spec.hasUpperDeck && spec.bodyAxles > 0 {
                 let x = primaryX + spec.width * 0.78
                 let z = spec.width * 0.32 * side
                 let truck = variantWheels(x: x, z: z, ground: ground, top: -spec.bodyHeight * 0.36, axles: spec.bodyAxles, radius: bar)
@@ -1823,6 +1864,13 @@ private extension AircraftBuilder {
                                      entity: truck, focus: p(x, ground + 1.25, z), distance: 8.5,
                                      bounds: [Float(spec.bodyAxles) * bar * 2 + 1, 3.4, 2.0], explode: [4.1, -2.1, side * 1.5]))
             }
+        }
+        if spec.hasCenterGear {
+            let x = primaryX + 0.75
+            let truck = variantWheels(x: x, z: 0, ground: ground, top: -spec.bodyHeight * 0.36, axles: spec.bodyAxles, radius: bar)
+            children.append(part("body-gear-center", "中央机身起落架", "circle.circle", "机腹正中这组起落架有 \(spec.bodyAxles * 2) 个轮胎。",
+                                 entity: truck, focus: p(x, ground + 1.25, 0), distance: 8.5,
+                                 bounds: [Float(spec.bodyAxles) * bar * 2 + 1, 3.4, 2.0], explode: [4.1, -2.1, 0]))
         }
         for component in children { entity.addChild(component.entity) }
         return part("landing-gear", "起落架", "gearshape.2.fill", "以放下的状态展示前起落架与主起落架。",

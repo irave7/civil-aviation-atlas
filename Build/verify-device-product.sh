@@ -64,6 +64,7 @@ resources = project / "App" / "Resources"
 global_files = {
     "airport-data.json", "observed-routes.json", "airport-site-layouts.json",
     "airport-building-layouts.json", "airport-runway-supplements.json", "airport-site-terrain.json",
+    "FlightRelief-Earth.bin", "FlightRelief-Earth.json", "FlightRelief-Airfields.bin", "FlightRelief-Airfields.json",
     "HKG-T1-Exterior.usdz", "HKGPhotoExterior.jpg", "HKGPhotoInterior.jpg",
 }
 mainland_files = {"airport-data-mainland.json", "observed-routes-mainland.json"}
@@ -71,7 +72,7 @@ common_files = {"AtlasFallbackChinese.otf", "AtlasFallbackChinese-LICENSE.txt", 
 icon = settings["CFBundleIcons"]["CFBundlePrimaryIcon"]["CFBundleIconName"]
 assert icon in ("AppIcon", "MainlandAppIcon"), "Unexpected app icon"
 mainland = icon == "MainlandAppIcon"
-for prefix, names, minimum in [("BlenderAircraft",common_files,28), ("BlenderSite",global_files,6600)]:
+for prefix, names, minimum in [("BlenderAircraft",common_files,49), ("BlenderSite",global_files,7100)]:
     index = json.loads((resources / (prefix+"-Index.json")).read_text())
     assert len(index["entries"]) >= minimum
     names.add(prefix+"-Index.json")

@@ -39,9 +39,9 @@ final class FlightSimulatorUITests: XCTestCase {
         let assistEnabled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             guard assist.exists else { return false }
             let value = (assist.value as? String) ?? (assist.value as? NSNumber)?.stringValue
-            return value == "1"
+            return value == "导览"
         }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [assistEnabled], timeout: 10), .completed, "辅助驾驶开关应打开")
+        XCTAssertEqual(XCTWaiter.wait(for: [assistEnabled], timeout: 10), .completed, "应处于导览驾驶")
         wait(for: phase, label: "巡航", timeout: 90)
         assertViewport(track, separateFrom: phase, in: app)
         #if !MAINLAND_DISTRIBUTION || MAINLAND_APPROVED_MAPS
@@ -94,7 +94,7 @@ final class FlightSimulatorUITests: XCTestCase {
         let viewportSize = track.frame.size
         assertMiniature(in: track, app: app)
 
-        for (id, name) in [("global", "全球视角"), ("follow", "跟随飞机"), ("overview", "航线总览")] {
+        for (id, name) in [("global", "全球视角"), ("follow", "跟随飞机"), ("overflight", "立体飞越"), ("overview", "航线总览")] {
             tap(viewpoint)
             tap(control("simulator-globe-\(id)", in: app))
             waitForValue(name, in: viewpoint)

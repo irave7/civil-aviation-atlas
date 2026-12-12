@@ -36,6 +36,7 @@ struct FlightSimulatorSession: View {
     @State private var sheet: Panel?
     @State private var exteriorZoom: CGFloat = 1
     @State private var detailedAircraft = true
+    @AppStorage("atlas.flight.relief") private var offlineRelief = false
     @State private var cameraPreset = FlightChaseCamera.Preset.follow
     @State private var customOrbit: FlightChaseCamera?
     @State private var orbitOffset = 0.0
@@ -45,12 +46,17 @@ struct FlightSimulatorSession: View {
     @State private var selectedProfile: AircraftProfile?
     @State private var customLivery: AircraftLivery?
 
+    private let startElevation: Int?
+    private let endElevation: Int?
     private let departureOptions: [Runway]
     private let arrivalOptions: [Runway]
 
     init(leg: ExplorationLeg, favorites: AtlasFavorites, challenge: FlightChallenge? = nil,
          openAirport: @escaping (Airport) -> Void) {
         self.leg = leg
+        let relief = DistributionPolicy.airportSiteModelsAvailable ? FlightReliefAtlas.shared : nil
+        startElevation = relief?.fieldFeet(leg.start.id, published: leg.start.elevationFt) ?? leg.start.elevationFt
+        endElevation = relief?.fieldFeet(leg.end.id, published: leg.end.elevationFt) ?? leg.end.elevationFt
         self.favorites = favorites
         self.challenge = challenge
         self.openAirport = openAirport
@@ -74,10 +80,11 @@ struct FlightSimulatorSession: View {
     }
 
     private enum Panel: Identifiable {
-        case weather, aircraftType, voice, cabin, paint, imagery(Airport)
+        case weather, aircraftType, voice, cabin, paint, instruments, imagery(Airport)
 
         var id: String {
             switch self {
+            case .instruments: "instruments"
             case .weather: "weather"
             case .aircraftType: "aircraft-type"
             case .voice: "voice"
@@ -119,9 +126,24 @@ struct FlightSimulatorSession: View {
     }
     private var allowsFlightAudio: Bool { sheet == nil || sheet?.id == Panel.voice.id }
     private var heightAboveGround: Double {
-        let fieldElevation = (simulation.progress > 0.5 ? leg.end.elevationFt : leg.start.elevationFt) ?? 0
-        return simulation.onGround ? 0 : max(0, (simulation.altitude - Double(fieldElevation)) * 0.3048)
+        guard !simulation.onGround else { return 0 }
+        // Interpolate the reference altitude over the middle of the leg instead
+        // of jumping to the arrival airport's elevation at the midpoint.
+        let t = min(1, max(0, (simulation.progress - 0.25) * 2))
+        let start = Double(startElevation ?? 0), end = Double(endElevation ?? 0)
+        return max(0, (simulation.altitude - (start + (end - start) * t * t * (3 - 2 * t))) * 0.3048)
     }
+
+    private var reliefFrame: FlightReliefFrame? {
+        guard DistributionPolicy.airportSiteModelsAvailable, leg.start.hasCoordinates,
+              leg.end.hasCoordinates, FlightReliefAtlas.shared != nil else { return nil }
+        // A compressed intercontinental leg may cross a local page in one frame.
+        let distance = simulation.phase == .cruise ? leg.distance * (accelerated ? 2 : 1) : 0
+        let scale = distance > 12_000 ? 4.0 : distance > 4_000 ? 2.0 : 1.0
+        return FlightReliefFrame(pose: sceneryPose, altitudeMSL: simulation.altitude * 0.3048,
+                                 forceTerrain: offlineRelief, fieldFeet: isArrival ? endElevation : startElevation, pageScale: scale)
+    }
+
     private var activeCabinVoice: FlightCabinVoice? {
         switch cabinVoice {
         case .off: nil
@@ -136,7 +158,7 @@ struct FlightSimulatorSession: View {
             FlightSimulatorAircraftMarker(profile: profile, livery: livery,
                 pitch: (simulation.airframePitch * 2).rounded() / 2,
                 bank: (simulation.airframeBank * 2).rounded() / 2, gearDown: simulation.gearDown,
-                gear: Float(simulation.gearExtension), flap: Float(simulation.flapExtension), spoiler: Float(simulation.spoilerExtension))
+                gear: Float(simulation.gearExtension), flap: Float(simulation.flapExtension), spoiler: Float(simulation.spoilerExtension), heightMeters: heightAboveGround)
         }
     }
 
@@ -162,22 +184,26 @@ struct FlightSimulatorSession: View {
     var body: some View {
         NavigationStack {
             GeometryReader { viewport in
-                let size = viewport.size
-                let landscapeRoom = size.width >= 600 && size.width >= size.height * 1.40
-                let wide = landscapeRoom || (size.width >= 700 && size.width >= size.height && !typeSize.isAccessibilitySize)
-                let portraitStageHeight = camera == .exterior && typeSize.isAccessibilitySize
-                    ? min(510, max(210, size.height * 0.60)) : min(380, max(145, size.height * 0.46))
-                let layout = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
-                layout {
-                    stage
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .frame(height: wide || stageExpanded ? nil : portraitStageHeight)
-                        .layoutPriority(1)
-                    if !stageExpanded {
-                        controlPanel
-                            .background(palette.page)
-                            .frame(width: wide ? min(410, max(260, size.width * 0.34)) : nil)
-                            .transition(.opacity)
+                if inFlight {
+                    activeFlight
+                } else {
+                    let size = viewport.size
+                    let landscapeRoom = size.width >= 600 && size.width >= size.height * 1.40
+                    let wide = landscapeRoom || (size.width >= 700 && size.width >= size.height && !typeSize.isAccessibilitySize)
+                    let portraitStageHeight = camera == .exterior && typeSize.isAccessibilitySize
+                        ? min(510, max(210, size.height * 0.60)) : min(380, max(145, size.height * 0.46))
+                    let layout = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+                    layout {
+                        stage
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .frame(height: wide || stageExpanded ? nil : portraitStageHeight)
+                            .layoutPriority(1)
+                        if !stageExpanded {
+                            controlPanel
+                                .background(palette.page)
+                                .frame(width: wide ? min(410, max(260, size.width * 0.34)) : nil)
+                                .transition(.opacity)
+                        }
                     }
                 }
             }
@@ -186,6 +212,7 @@ struct FlightSimulatorSession: View {
             .tint(palette.accent)
             .navigationTitle("\(leg.start.displayCode) → \(leg.end.displayCode)")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarVisibility(inFlight ? .hidden : .visible, for: .navigationBar)
             .toolbarBackground(palette.surface, for: .navigationBar)
             .toolbarBackgroundVisibility(.visible, for: .navigationBar)
             .toolbar {
@@ -193,11 +220,6 @@ struct FlightSimulatorSession: View {
                     Button("关闭模拟", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    if stageExpanded && simulation.phase != .briefing && simulation.phase != .arrived && !simulation.takeoffAborted {
-                        Button(running ? "暂停" : "继续", systemImage: running ? "pause.fill" : "play.fill", action: toggleFlight)
-                            .labelStyle(.iconOnly)
-                            .accessibilityIdentifier("simulator-immersive-hold")
-                    }
                     narrationButton
                     options
                 }
@@ -236,7 +258,7 @@ struct FlightSimulatorSession: View {
                 }
                 simulation.advance(by: min(0.25, seconds) * (accelerated ? 2 : 1))
                 updateSound()
-                if simulation.summary != nil || simulation.takeoffAborted { running = false }
+                if simulation.summary != nil || simulation.takeoffAborted { running = false; stageExpanded = false }
             }
         }
         .onChange(of: scenePhase) { _, next in
@@ -283,7 +305,7 @@ struct FlightSimulatorSession: View {
             if ground && simulation.phase == .landing { play(.touchdown) }
         }
         .onChange(of: simulation.phase) { _, phase in
-            if phase == .arrived { stageExpanded = false }
+            if phase == .arrived || phase == .briefing { stageExpanded = false }
             if phase == .arrived, let challenge, simulation.summary?.landingRunwayExceeded == false {
                 completedChallenges = FlightChallengeProgress.completing(challenge.id, in: completedChallenges)
             }
@@ -355,13 +377,12 @@ struct FlightSimulatorSession: View {
             if camera == .cockpit, let profile {
                 let airportFrame = localAirfield
                 FlightSimulatorCockpit(profile: profile, flight: simulation, runway: activeRunwayName,
-                                       taxiing: isTaxiing, showsTerrain: airportFrame != nil || terrainReady == .cockpit,
-                                       showsAirfield: airportFrame != nil) {
+                                       taxiing: isTaxiing, showsTerrain: airportFrame != nil || terrainReady == .cockpit || reliefFrame != nil,
+                                       showsAirfield: airportFrame != nil, satellite: !offlineRelief && terrainReady == .cockpit) {
                     ZStack {
                         if preloadsRegionalTerrain(airportFrame) { terrain(for: .cockpit) }
-                        if let airportFrame {
+                        if airportFrame != nil || reliefFrame != nil {
                             aircraftScene(profile, field: airportFrame, cockpit: true)
-                                .opacity(airportFrame.visibility)
                         }
                     }
                 }
@@ -416,6 +437,10 @@ struct FlightSimulatorSession: View {
                 Toggle("Blender 精细机模", isOn: $detailedAircraft)
                     .accessibilityIdentifier("simulator-blender-model")
             }
+            if reliefFrame != nil {
+                Toggle("全程离线三维地形", isOn: $offlineRelief)
+                    .accessibilityIdentifier("simulator-offline-relief")
+            }
             Button("恢复跟拍和视距", systemImage: "arrow.counterclockwise") { chooseOrbit(.follow, resetZoom: true) }
         } label: {
             Image(systemName: "camera.rotate").font(.body.weight(.semibold)).frame(width: 44, height: 44)
@@ -433,9 +458,13 @@ struct FlightSimulatorSession: View {
                 if preloadsRegionalTerrain(field) {
                     terrain(for: .exterior, angle: angle).allowsHitTesting(false)
                 }
-                aircraftScene(profile, field: field, separateSource: separate, angle: angle, zoom: zoom)
-                    .allowsHitTesting(false)
-                    .accessibilityIdentifier("simulator-exterior-view")
+                GeometryReader { canvas in
+                    aircraftScene(profile, field: field, separateSource: separate, angle: angle, zoom: zoom)
+                        .frame(width: canvas.size.width, height: canvas.size.height)
+                        .clipped()
+                        .allowsHitTesting(false)
+                        .accessibilityIdentifier("simulator-exterior-view")
+                }
             }
         }
         .overlay {
@@ -504,13 +533,13 @@ struct FlightSimulatorSession: View {
                                   bank: simulation.airframeBank,
                                   gearDown: simulation.gearDown, gear: Float(simulation.gearExtension), flap: Float(simulation.flapExtension), spoiler: Float(simulation.spoilerExtension),
                                   fan: Float(simulation.fanRevolutions), clock: simulation.elapsed, angle: angle ?? orbit, detailed: detailedAircraft,
-                                  showsBackdrop: terrainReady != (cockpit ? .cockpit : .exterior),
-                                  altitudeMeters: heightAboveGround, field: field, cockpit: cockpit, followZoom: zoom,
+                                  showsBackdrop: offlineRelief || terrainReady != (cockpit ? .cockpit : .exterior),
+                                  altitudeMeters: heightAboveGround, field: field, reliefFrame: reliefFrame, cockpit: cockpit, followZoom: zoom,
                                   separateSource: separateSource)
     }
 
     private var localAirfield: FlightAirfieldFrame? {
-        let arriving = simulation.progress > 0.5
+        let arriving = isArrival
         return FlightAirfieldFrame(airport: arriving ? leg.end : leg.start,
                                   runway: arriving ? endRunway : startRunway,
                                   route: arriving ? simulation.arrivalGround : simulation.departureGround,
@@ -519,8 +548,8 @@ struct FlightSimulatorSession: View {
     }
 
     private func preloadsRegionalTerrain(_ field: FlightAirfieldFrame?) -> Bool {
-        (field?.visibility ?? 0) < 1 || !simulation.onGround ||
-            (simulation.groundStage == .takeoffRoll && simulation.runwayUsed > 100)
+        !offlineRelief && ((field?.visibility ?? 0) < 1 || !simulation.onGround ||
+            (simulation.groundStage == .takeoffRoll && simulation.runwayUsed > 100))
     }
 
     @ViewBuilder
@@ -528,8 +557,8 @@ struct FlightSimulatorSession: View {
         #if !MAINLAND_DISTRIBUTION || MAINLAND_APPROVED_MAPS
         if DistributionPolicy.mapsAvailable, leg.start.hasCoordinates, leg.end.hasCoordinates {
             FlightSimulatorBackdrop(pose: sceneryPose, heightMeters: heightAboveGround,
-                                    viewpoint: view == .cockpit ? .cockpit : .exterior(angle ?? orbit)) {
-                if camera == view { terrainReady = view }
+                                    viewpoint: view == .cockpit ? .cockpit : .exterior(angle ?? orbit)) { ready in
+                if camera == view { terrainReady = ready ? view : nil }
             }
             .accessibilityHidden(terrainReady != view)
             .onDisappear {
@@ -621,7 +650,12 @@ struct FlightSimulatorSession: View {
             FlightSimulatorDebrief(summary: summary, destination: leg.end, restart: reset,
                                    openAirport: { openAirport(leg.end) })
         } else {
-            flightControls
+            VStack(alignment: .leading, spacing: 14) {
+                Text(simulation.instruction).font(.headline)
+                Button("返回航前准备", systemImage: "arrow.counterclockwise", action: reset)
+                    .buttonStyle(.borderedProminent)
+                instrumentPanel
+            }
         }
     }
 
@@ -651,77 +685,126 @@ struct FlightSimulatorSession: View {
             .accessibilityIdentifier("simulator-live-caption")
     }
 
-    private var flightControls: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(simulation.groundStage == nil ? simulation.phase.title
-                     : (isArrival ? "抵达 \(leg.end.displayCode)" : "出发 \(leg.start.displayCode)"))
-                    .font(AtlasTypography.font(.title2, weight: .bold))
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("simulator-phase")
-                if let caption = voiceInteraction.liveCaption {
-                    captionLine(caption)
-                }
-                Text(simulation.instruction)
-                    .font(AtlasTypography.font(.subheadline))
-                    .foregroundStyle(palette.muted)
-                    .accessibilityIdentifier("simulator-instruction")
-                if let ground = simulation.groundStage {
-                    Label(ground.title, systemImage: "road.lanes")
-                        .font(AtlasTypography.font(.subheadline, weight: .semibold))
-                        .foregroundStyle(palette.accent)
-                        .accessibilityIdentifier("simulator-ground-stage")
-                }
-                ProgressView(value: simulation.phaseProgress)
-                    .accessibilityLabel("当前阶段进度")
-                    .accessibilityIdentifier("simulator-phase-progress")
-                if simulation.takeoffAborted {
-                    Button("返回航前准备", systemImage: "arrow.counterclockwise", action: reset)
-                        .buttonStyle(.borderedProminent)
-                        .foregroundStyle(palette.onAccent)
-                } else {
-                    ViewThatFits(in: .horizontal) {
-                        HStack {
-                            holdButton
-                            rateButton
-                            voiceButton
-                        }
-                        .fixedSize(horizontal: true, vertical: false)
-                        VStack(alignment: .leading, spacing: 8) {
-                            ViewThatFits(in: .horizontal) {
-                                HStack { holdButton; rateButton }
-                                    .fixedSize(horizontal: true, vertical: false)
-                                VStack(alignment: .leading) { holdButton; rateButton }
-                            }
-                            voiceButton
-                        }
-                    }
-                    Toggle("导览操作", isOn: $assisted)
-                        .accessibilityHint("开启后由飞机示范操作。关闭后可以手动接手。")
-                        .accessibilityIdentifier("simulator-assist")
-                    if simulation.canGoAround {
-                        Button("复飞", systemImage: "airplane.departure") {
-                            let track = flightArc.rejoinTrack(from: simulation.progress, to: simulation.rejoinProgress)
-                            simulation.goAround(track: track)
-                        }
-                            .buttonStyle(.bordered)
-                            .accessibilityIdentifier("simulator-go-around")
-                    }
-                }
+    private var inFlight: Bool {
+        simulation.phase != .briefing && simulation.phase != .arrived && !simulation.takeoffAborted
+    }
+
+    private func setFullFlight(_ full: Bool, manual: Bool = false) {
+        withAnimation(.smooth(duration: 0.28)) {
+            assisted = !manual
+            stageExpanded = full
+        }
+        play(.switchClick)
+    }
+
+    private var activeFlight: some View {
+        VStack(spacing: 0) {
+            if !stageExpanded { deckHeader }
+            FlightDeck(flight: $simulation, assisted: $assisted, accelerated: $accelerated,
+                       running: running, expanded: stageExpanded, layout: profile.map(FlightCockpitLayout.init),
+                       heading: sceneryPose.heading, phase: simulation.groundStage == nil ? simulation.phase.title :
+                       (isArrival ? "抵达 \(leg.end.displayCode)" : "出发 \(leg.start.displayCode)"),
+                       caption: voiceInteraction.liveCaption, hold: toggleFlight, voice: { sheet = .voice },
+                       details: { present(.instruments) }, goAround: {
+                simulation.goAround(track: flightArc.rejoinTrack(from: simulation.progress, to: simulation.rejoinProgress))
+            }) {
+                stageScene
+                    .animation(.easeInOut(duration: 0.20), value: camera)
+                    .animation(.easeInOut(duration: 0.25), value: terrainReady)
             }
-            if camera != .cockpit || simulation.groundStage != nil { instrumentPanel }
-            if !simulation.takeoffAborted {
-                if camera == .cockpit, let profile {
-                    FlightCockpitControls(profile: profile, assisted: assisted, flight: $simulation)
-                        .id(profile.id)
-                } else {
-                    manualControls
+            if stageExpanded {
+                if let line = voiceInteraction.liveCaption {
+                    Text(line).font(.subheadline).foregroundStyle(.white)
+                        .padding(.horizontal, 12).padding(.top, 4)
+                        .accessibilityIdentifier("simulator-live-caption")
                 }
-                checklist
+                immersiveBar
             }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("simulator-flight-controls")
+        .background(Color(red: 0.055, green: 0.094, blue: 0.141).ignoresSafeArea())
+        .environment(\.colorScheme, .dark)
+        .tint(.white)
+        .foregroundStyle(.white)
+        .statusBarHidden(stageExpanded)
+        .persistentSystemOverlays(stageExpanded ? .hidden : .automatic)
+    }
+
+    private var deckHeader: some View {
+        ViewThatFits(in: .horizontal) {
+            deckHeaderItems(wide: true)
+            deckHeaderItems(wide: false)
+        }
+        .padding(.horizontal, 6)
+        .frame(height: 48)
+    }
+
+    private func deckHeaderItems(wide: Bool) -> some View {
+        HStack(spacing: 2) {
+            if wide {
+                Button("关闭模拟", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).frame(width: 44, height: 44)
+                Text("\(leg.start.displayCode) › \(leg.end.displayCode)")
+                    .font(.system(size: 15, weight: .bold, design: .monospaced)).fixedSize()
+                Spacer(minLength: 4)
+            }
+            Picker("飞行视角", selection: $camera) {
+                ForEach(Camera.allCases) { view in Text(view.rawValue).tag(view) }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("simulator-camera")
+            .frame(minWidth: wide ? 210 : 150, maxWidth: 345)
+            if wide { Spacer(minLength: 4); narrationButton.frame(width: 44, height: 44) }
+            if camera == .exterior { orbitMenu }
+            options.labelStyle(.iconOnly).frame(width: 44, height: 44)
+            Button { setFullFlight(true) } label: {
+                Label("全屏自动", systemImage: "arrow.up.left.and.arrow.down.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .fixedSize()
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+            .foregroundStyle(Color(red: 0.5, green: 0.91, blue: 0.83))
+            .accessibilityLabel("全屏自动飞行")
+            .accessibilityIdentifier("simulator-expand-stage")
+        }
+    }
+
+    private var immersiveBar: some View {
+        HStack(spacing: 2) {
+            Button(running ? "暂停" : "继续", systemImage: running ? "pause.fill" : "play.fill", action: toggleFlight)
+                .labelStyle(.iconOnly).frame(width: 44, height: 44)
+                .accessibilityIdentifier("simulator-immersive-hold")
+            Menu {
+                Picker("飞行视角", selection: $camera) {
+                    ForEach(Camera.allCases) { view in Text(view.rawValue).tag(view) }
+                }
+                Button("显示飞行仪表", systemImage: "gauge.with.dots.needle.50percent") { setFullFlight(false) }
+                Button(accelerated ? "切换 1×" : "切换 2×", systemImage: "forward") { accelerated.toggle() }
+            } label: {
+                Label(camera.rawValue, systemImage: "video").font(.system(size: 14, weight: .medium))
+                    .frame(minHeight: 44)
+            }
+            .accessibilityIdentifier("simulator-immersive-camera")
+            if camera == .exterior { orbitMenu }
+            options.labelStyle(.iconOnly).frame(width: 44, height: 44)
+            Spacer(minLength: 1)
+            ViewThatFits(in: .horizontal) {
+                Text("自动飞行  ·  \(simulation.groundStage?.title ?? simulation.phase.title)")
+                    .font(.subheadline.bold()).fixedSize()
+                Text("自动").font(.caption.bold()).fixedSize()
+                Color.clear.frame(width: 0)
+            }
+            Spacer(minLength: 1)
+            Button { setFullFlight(false, manual: true) } label: {
+                Label("手动接管", systemImage: "hand.point.up.left.fill")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 10).frame(height: 36)
+                    .background(Color(red: 0.5, green: 0.91, blue: 0.83), in: .capsule)
+                    .frame(minHeight: 44)
+            }
+            .accessibilityIdentifier("simulator-take-control")
+        }
+        .padding(.horizontal, 6)
+        .frame(maxWidth: 840)
     }
 
     private func toggleFlight() {
@@ -732,23 +815,6 @@ struct FlightSimulatorSession: View {
             running = true
             voiceInteraction.resumeForFlight()
         }
-    }
-
-    private var holdButton: some View {
-        Button(action: toggleFlight) {
-            Label(running ? "暂停" : "继续", systemImage: running ? "pause.fill" : "play.fill")
-                .foregroundStyle(palette.onAccent)
-        }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
-        .accessibilityIdentifier("simulator-pause")
-    }
-
-    private var rateButton: some View {
-        Button(accelerated ? "时间 2×" : "时间 1×", systemImage: "forward") { accelerated.toggle() }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
-            .accessibilityIdentifier("simulator-rate")
     }
 
     private var instrumentPanel: some View {
@@ -805,41 +871,6 @@ struct FlightSimulatorSession: View {
         .accessibilityIdentifier("simulator-\(id)")
     }
 
-    private var manualControls: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("操纵").font(AtlasTypography.font(.headline, weight: .bold))
-            input("推力", value: $simulation.throttle, range: 0...100, unit: "%", id: "throttle")
-            input("俯仰", value: $simulation.pitch, range: -20...20, unit: "°", id: "pitch")
-            input("横滚", value: $simulation.bank, range: -30...30, unit: "°", id: "roll")
-            LabeledContent("襟翼") {
-                Picker("襟翼", selection: $simulation.flaps) {
-                    ForEach(FlightSimulation.Flaps.allCases) { flap in Text(flap.title).tag(flap) }
-                }
-                .labelsHidden()
-                .accessibilityIdentifier("simulator-flaps")
-            }
-            Toggle("放下起落架", isOn: $simulation.gearDown).accessibilityIdentifier("simulator-gear")
-            Toggle("刹车", isOn: $simulation.brake).accessibilityIdentifier("simulator-brake")
-            if simulation.canUseReverseThrust {
-                Toggle("反推", isOn: $simulation.reverseThrust).accessibilityIdentifier("simulator-reverse")
-            }
-        }
-        .disabled(assisted)
-        .padding(13)
-        .atlasPanel(palette)
-    }
-
-    private func input(_ label: String, value: Binding<Double>, range: ClosedRange<Double>, unit: String, id: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("\(label) \(reading(value.wrappedValue)) \(unit)")
-                .font(AtlasTypography.font(.subheadline, weight: .semibold)).monospacedDigit()
-                .accessibilityHidden(true)
-            Slider(value: value, in: range) { Text(label) }
-                .accessibilityValue("\(reading(value.wrappedValue)) \(unit)")
-                .accessibilityIdentifier("simulator-\(id)")
-        }
-    }
-
     private var checklist: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("阶段检查单").font(AtlasTypography.font(.headline, weight: .bold))
@@ -857,6 +888,11 @@ struct FlightSimulatorSession: View {
 
     private var options: some View {
         Menu("模拟选项", systemImage: "ellipsis.circle") {
+            if inFlight {
+                Button("操作提示与检查单", systemImage: "checklist") { present(.instruments) }
+                narrationButton
+                Button("关闭模拟", systemImage: "xmark") { dismiss() }
+            }
             if profile != nil {
                 Button("自定义涂装", systemImage: "paintpalette") { present(.paint) }
                     .accessibilityIdentifier("simulator-open-livery")
@@ -864,6 +900,10 @@ struct FlightSimulatorSession: View {
             if simulation.phase == .briefing {
                 Button("选择模拟机型", systemImage: "airplane") { present(.aircraftType) }
                     .accessibilityIdentifier("simulator-choose-aircraft")
+            }
+            if camera == .cockpit, reliefFrame != nil {
+                Toggle("全程离线三维地形", isOn: $offlineRelief)
+                    .accessibilityIdentifier("simulator-offline-relief")
             }
             if DistributionPolicy.mapsAvailable {
                 Button("出发机场实景", systemImage: "airplane.departure") { present(.imagery(leg.start)) }
@@ -882,12 +922,6 @@ struct FlightSimulatorSession: View {
             }
         }
         .accessibilityIdentifier("simulator-options")
-    }
-
-    private var voiceButton: some View {
-        Button("语音互动", systemImage: "waveform.bubble") { sheet = .voice }
-            .buttonStyle(.glass)
-            .accessibilityIdentifier("simulator-flight-voice")
     }
 
     private var narrationButton: some View {
@@ -911,6 +945,22 @@ struct FlightSimulatorSession: View {
     @ViewBuilder
     private func panel(_ item: Panel) -> some View {
         switch item {
+        case .instruments:
+            sheetPage("飞行仪表与操作提示") {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text(simulation.instruction).font(.headline)
+                        if let caption = voiceInteraction.liveCaption { captionLine(caption) }
+                        checklist
+                        Text("点「接手」进入手动驾驶。左侧推力杆向上推增加推力，右侧操纵杆下拉抬头、前推低头、左右侧倾。松手后保持目标姿态，双击操纵杆回到平飞。")
+                        Text("襟翼按档位选择。起落架在地面锁定，离地后可点按或拖动。刹车亮橙灯表示已设。选择「全屏自动」交还控制，随时可手动接管。")
+                        instrumentPanel
+                        if let profile {
+                            FlightCockpitControls(profile: profile, assisted: true, flight: $simulation)
+                        }
+                    }.padding()
+                }
+            }
         case .weather:
             sheetPage(weatherTitle) {
                 VStack(spacing: 0) {
@@ -1113,7 +1163,7 @@ struct FlightSimulatorSession: View {
         let endGround = FlightGroundRoute(airport: leg.end, runway: endRunway,
                                           operation: .arrival, otherAirport: leg.start)
         var value = FlightSimulation(wingspanM: profile?.wingspanM, runwayLengthM: startRunway?.lengthM,
-                                     originElevationFt: leg.start.elevationFt, destinationElevationFt: leg.end.elevationFt,
+                                     originElevationFt: startElevation, destinationElevationFt: endElevation,
                                      distanceKm: leg.distance, departureRunwayHeading: startRunway?.heading,
                                      destinationRunwayHeading: endRunway?.heading, destinationRunwayLengthM: endRunway?.lengthM,
                                      departureGround: startGround, arrivalGround: endGround)
@@ -1133,6 +1183,9 @@ struct FlightSimulatorSession: View {
             case "rotation": ready = flight.phase == .takeoff && flight.airframePitch > 3
             case "climb": ready = flight.phase == .climb && flight.heightAboveField > 90
             case "approach": ready = flight.phase == .landing && flight.heightAboveField < 175
+            case "terrain": ready = flight.phase == .climb && flight.heightAboveField > 2_200
+            case "enroute": ready = flight.phase == .cruise && flight.phaseProgress > 0.4
+            case "inbound": ready = flight.phase == .approach && flight.heightAboveField < 3_200
             case "flare": ready = flight.phase == .landing && flight.heightAboveField < 25
             case "touchdown": ready = (flight.touchdownAge ?? 0) > 0.85
             default: ready = true
@@ -1149,6 +1202,7 @@ struct FlightSimulatorSession: View {
     #endif
 
     private func start() {
+        stageExpanded = false
         simulation.start()
         running = true
         play(.chime)

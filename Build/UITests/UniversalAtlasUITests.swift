@@ -119,7 +119,16 @@ final class UniversalAtlasUITests: XCTestCase {
     #if !MAINLAND_DISTRIBUTION
     func testExpandedFleet() {
         let app = XCUIApplication()
-        for id in ["a380-800", "b747-8i", "b787-9"] {
+        checkFleet(["a380-800", "b747-8i", "b787-9"], app: app)
+    }
+
+    func testNewFleetAndCabins() {
+        checkFleet(UIDevice.current.userInterfaceIdiom == .pad ? ["a340-600", "b777-200lr"] : ["a321xlr", "b737-500"],
+                   app: XCUIApplication())
+    }
+
+    private func checkFleet(_ ids: [String], app: XCUIApplication) {
+        for id in ids {
             app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN", "-atlas.qa.aircraft", id]
             app.launch()
             XCUIDevice.shared.orientation = .portrait
@@ -129,12 +138,14 @@ final class UniversalAtlasUITests: XCTestCase {
             tap("aircraft-blender-toggle", in: app)
             XCTAssertTrue(viewport.waitForExistence(timeout: 25))
             XCTAssertFalse(app.alerts.firstMatch.exists)
-            attachScreenshot(XCUIScreen.main.screenshot(), named: "\(id) · 外观")
+            viewport.doubleTap()
+            waitForMode("透视", in: app)
+            attachScreenshot(XCUIScreen.main.screenshot(), named: "\(id) · 透视")
             tap("model-mode-内部", in: app, allowsCenterTap: true)
             waitForMode("内部", in: app)
             tap("model-interior-view", in: app, allowsCenterTap: true)
             attachScreenshot(XCUIScreen.main.screenshot(), named: "\(id) · 主舱")
-            if id != "b787-9" {
+            if ["a380-800", "b747-8i"].contains(id) {
                 tap("model-switch-deck", in: app, allowsCenterTap: true)
                 XCUIDevice.shared.orientation = .landscapeLeft
                 XCTAssertTrue(control("model-switch-deck", in: app).waitForExistence(timeout: 10))
@@ -150,6 +161,10 @@ final class UniversalAtlasUITests: XCTestCase {
 
     func testExpandedTerminals() {
         checkTerminals(["FOC", "LHR", "ZWLT", "PEK", "HKG"])
+    }
+
+    func testNewTerminalInteriors() {
+        checkTerminals(UIDevice.current.userInterfaceIdiom == .pad ? ["HET", "LHR"] : ["ZZH", "CN-GA-1005"])
     }
 
     func testHallCloseUp() {

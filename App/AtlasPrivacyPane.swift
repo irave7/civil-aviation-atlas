@@ -29,6 +29,18 @@ struct AtlasPrivacyPane: View {
                     .disabled(favorites.airportIDs.isEmpty && favorites.aircraftIDs.isEmpty)
                     .accessibilityIdentifier("privacy-clear-favorites")
             }
+            #if !MAINLAND_DISTRIBUTION
+            Section("飞行地形与影像") {
+                Text("机外和驾驶舱近地使用高程重建，航站楼与地表细节含示意。远景按可用性显示 Apple 地图卫星影像。离线地表参考历史卫星合成色，仅供科普。")
+                Link("NASA Earth Observatory · Blue Marble 2004", destination: URL(string: "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/")!)
+                Link("NOAA NCEI · ETOPO 2022", destination: URL(string: "https://doi.org/10.25921/fd45-gt74")!)
+                Link("Mapzen 地形与各数据提供方", destination: URL(string: "https://github.com/tilezen/joerd/blob/master/docs/attribution.md")!)
+                DisclosureGroup("地形数据署名") {
+                    Text("Mapzen · SRTM, GMTED2010 and 3DEP courtesy of USGS. ETOPO1 by NOAA. ArcticDEM from DigitalGlobe imagery, supported by NSF awards 1043681, 1559691 and 1542736. © Commonwealth of Australia (Geoscience Australia) 2017. © offene Daten Österreichs – DGM Österreich. Contains information licensed under the Open Government Licence – Canada. Produced using Copernicus data and information funded by the European Union – EU-DEM layers. INEGI, Continental relief, 2016. Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand Government. All rights reserved. © Kartverket. © Environment Agency copyright and/or database right 2015. All rights reserved.")
+                        .font(.footnote)
+                }
+            }
+            #endif
             if DistributionPolicy.privacyPolicyURL != nil || DistributionPolicy.supportURL != nil || DistributionPolicy.icpRecordNumber != nil {
                 Section("政策与支持") {
                     if let link = DistributionPolicy.privacyPolicyURL { Link("隐私政策", destination: link) }

@@ -20,7 +20,7 @@ from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'App/Resources'
-OUTPUT = ROOT.parent.parent / 'outputs' / '民航图鉴-1.7-Blender'
+OUTPUT = ROOT.parent.parent / 'outputs' / '民航图鉴-1.9-Blender'
 CREDIT = '© OpenStreetMap contributors (ODbL 1.0) | OurAirports'
 OSM = 'https://www.openstreetmap.org/copyright'
 V = Vector
@@ -37,6 +37,7 @@ COLORS = dict(
     safety='dc6554', door='708992'
 )
 MATERIALS = {}
+INTERIOR_SUFFIXES = ('_Floor','_Trusses','_Furnishings','_Wayfinding','_CheckIn')
 
 
 def material(key):
@@ -397,7 +398,7 @@ def layout_axes(code, shape):
     return u,normal(u)
 
 
-def lounge_details(p,u,v,floor,furniture,trim):
+def lounge_details(p,u,v,floor,furniture,desk,trim):
     """Layered teaching vignette at the close-up target. No actual gate numbers or signage."""
     for i in range(-8,9):
         # Stagger floor joints and retain the contrast of the main wayfinding strip.
@@ -424,7 +425,7 @@ def lounge_details(p,u,v,floor,furniture,trim):
     furniture.beam(at(arrow-u*.35,2.45),at(arrow+u*.3,2.45),.045,.065,'lamp')
     q=p+u*6.2
     for z,paint in ((.22,'shadow'),(.46,trim),(1.12,'lamp')):
-        furniture.beam(at(q-v*2.59,z),at(q+v*2.59,z),1.435,.08,paint)
+        desk.beam(at(q-v*2.59,z),at(q+v*2.59,z),1.435,.08,paint)
     for s in (-1,1):
         for k in range(3):
             a=p+u*(1.54+1.50*k)+v*(s*2.44)
@@ -445,7 +446,119 @@ def lounge_details(p,u,v,floor,furniture,trim):
             furniture.face('sod' if k%2 else 'field',at(pot,.69),at(t+b,h),at(tip,h-.12),at(t-b,h))
 
 
-def compact_hall(shape, u, v, height, frame, floor, furniture, style,trim=None):
+def entrance(shape, apron, height, portal, accent):
+    """Place a door bay on the longest suitable public-facing wall. No surveyed entry data."""
+    x0,y0,x1,y1 = shape.bounds
+    depth = min(3.8,.071*min(x1-x0,y1-y0))
+    edges = []
+    for polygon in polygons(shape):
+        for start,end in pairs(list(geo.orient_polygons(polygon).exterior.coords)):
+            a,b = xy(start),xy(end)
+            length = (b-a).length
+            if length<2.45:
+                continue
+            d = (b-a).normalized()
+            n = -normal(d)
+            mid = (a+b)/2
+            # Prefer a straight wall with a clear, non-apron frontage.
+            outer = mid + n*(depth+.5)
+            if geo.contains_xy(shape,outer.x,outer.y):
+                continue
+            test = mid + n*28
+            weight = .28 if geo.contains_xy(apron,test.x,test.y) else 1
+            edges.append((length*weight,length,mid,d,n))
+    if not edges:
+        return
+    _,length,mid,d,n = max(edges,key=lambda e:e[0])
+    h = min(4.45, height(mid)*.64)
+    if h < 1.8:
+        return
+    width = min(length*.85,48)
+    bays = min(4,max(1,int(width/9)))
+    # Layer the canopy, fascia and recessed soffit. Bound protrusion for narrow piers.
+    for z,extent,thickness,material in [(h,1,.22,'silver'),(h-.15,.97,.1,accent),(h-.22,.90,.05,'shadow')]:
+        c = mid+n*(depth*extent/2)
+        portal.beam(at(c-d*width/2,z),at(c+d*width/2,z),depth*extent,thickness,material)
+    for j in range(bays+1):
+        c = mid+d*width*(j/bays-.5)
+        portal.beam(at(c+n*.04,h+.13),at(c+n*depth,h+.13),.1,.08,'roof')
+        if depth>1.25:
+            col = c+n*depth*.84
+            portal.beam(at(col,-.58),at(col,h-.22),.20,.20,'silver')
+    for j in range(bays):
+        p = mid+d*width*((j+.5)/bays-.5)+n*min(.18,depth*.85)
+        size = min(2.6,.41*width/bays)
+        lintel = min(2.85,h-.43)
+        portal.beam(at(p-d*size,lintel/2),at(p+d*size,lintel/2),.056,lintel,'sky')
+        for k in range(-2,3):
+            q = p+d*(size*k/2)+n*.036
+            portal.beam(at(q,0),at(q,lintel),.072,.072,'shadow')
+        for z,w,material in [(1.01,.072,'roof'),(lintel,.14,'lamp')]:
+            q = p+n*.055
+            portal.beam(at(q-d*size,z),at(q+d*size,z),.035,w,material)
+
+
+def concourse(p,u,v,scale,height,floor,signs,desk,accent,full=False):
+    """Pedestrian-scale details near the best-inscribed bay. Keep the aisle and sightline open."""
+    def pos(i,j):
+        return p+(i*u+j*v)*scale
+    # Lit, hanging direction board, double sided so its symbols survive an orbit.
+    anchor = pos(2.9,1.1)
+    top = min(4.4,height(anchor)-.86)
+    if top>3.05:
+        half = v*(1.85*scale)
+        signs.beam(at(anchor-half,top),at(anchor+half,top),.17,.82,'dark')
+        signs.beam(at(anchor-half,top-.39),at(anchor+half,top-.39),.18,.085,accent)
+        for side in (-1,1):
+            suspension = anchor+half*(.8*side)
+            signs.beam(at(suspension,top+.4),at(suspension,height(suspension)-.1),.065,.065,'metal')
+            a = anchor+u*(.1*side)
+            for k in (-1,1):
+                signs.beam(at(a-v*(1.51*scale),top),at(a-v*(1.24*scale),top+.235*k),.045,.07,'lamp')
+            signs.beam(at(a-v*(1.51*scale),top),at(a-v*(.68*scale),top),.043,.07,'lamp')
+            for j in (0,1):
+                signs.beam(at(a-v*(.2*scale),top+.135-j*.24),at(a+v*((1.4-.52*j)*scale),top+.135-j*.24),
+                           .04,.08,'lamp' if not j else 'silver')
+    else:
+        # Low roofs receive a slim freestanding marker outside the walking lane.
+        marker = pos(.45,-3.55)
+        edge = v*(.42*scale)
+        signs.beam(at(marker-edge,.165),at(marker+edge,.165),.5*scale,.1,'metal')
+        signs.beam(at(marker-edge,1.04),at(marker+edge,1.04),.145*scale,1.68,'dark')
+        signs.beam(at(marker-edge,1.91),at(marker+edge,1.91),.16*scale,.06,accent)
+        for side in (-1,1):
+            a = marker+u*(.085*side*scale)
+            signs.beam(at(a-edge*.75,1.5),at(a+edge*.72,1.5),.033,.05,'lamp')
+            for k in (-1,1):
+                signs.beam(at(a+edge*.72,1.5),at(a+edge*.22,1.5+k*.18),.036,.044,'lamp')
+    # Self-service kiosks adjacent to, not in front of, the conventional counter.
+    for j in (-1,1):
+        a = pos(4.15,j*4.45)
+        desk.beam(at(a-v*(.43*scale),.185),at(a+v*(.43*scale),.185),.86*scale,.09,'shadow')
+        desk.beam(at(a-v*(.28*scale),.655),at(a+v*(.28*scale),.655),.54*scale,.85,'silver')
+        display = a-u*(.06*scale)
+        for offset,depth,span,z0,z1,c in [(0,.19,.69,1.02,1.67,'dark'),(-.097,.035,.57,1.10,1.59,'sky')]:
+            q = display+u*(offset*scale)
+            desk.beam(at(q-u*(.11*scale),z0),at(q+u*(.11*scale),z1),span*scale,depth*scale,c)
+        q = a-u*(.29*scale)
+        desk.beam(at(q-v*(.18*scale),.87),at(q+v*(.18*scale),.87),.06*scale,.048,'shadow')
+    # A contrasting accessible lane, aligned to this footprint, with a split guide at each end.
+    for side in (-1,1):
+        a = pos(-1.86,side*5.2)
+        floor.strip(pos(-1.86,side*.96),a,.16*scale,.137,accent)
+        for k in (-1,1):
+            floor.strip(a,a+(u*k-v*side)*(.45*scale),.12*scale,.14,accent)
+    if full:
+        return
+    # A fine grid and an inset carpet under the central waiting bay.
+    for k in range(-3,4):
+        a = 1.64*k
+        floor.strip(pos(a,-6.5),pos(a,6.5),.021,.115,'silver')
+        floor.strip(pos(-6.5,a),pos(6.5,a),.021,.116,'silver')
+    floor.strip(pos(-5.7,-3.45),pos(-5.7,3.45),4.82*scale,.119,'metal')
+
+
+def compact_hall(shape, u, v, height, frame, floor, furniture, desk, signs, style, accent):
     """Keep the walk-up bay detailed and use a lighter structural grid in outlying piers."""
     from shapely.ops import polylabel
     main = max(polygons(shape),key=lambda g:g.area)
@@ -490,19 +603,21 @@ def compact_hall(shape, u, v, height, frame, floor, furniture, style,trim=None):
                     bases.append(p)
     # Counter, glazed display, individual seat squabs, backs and a continuous shared rail.
     seat = ('chair','glass','jade','door')[style%4]
-    if trim and radius>21:
-        lounge_details(center,u,v,floor,furniture,trim)
+    full = radius>21
+    if full:
+        lounge_details(center,u,v,floor,furniture,desk,accent)
+    concourse(center,u,v,scale,height,floor,signs,desk,accent,full)
     for index,p in enumerate(bases):
         q = p+u*(6.2*scale)
-        furniture.beam(at(q-v*(2.6*scale),.68),at(q+v*(2.6*scale),.68),1.42*scale,1.10,'wood')
-        furniture.beam(at(q-v*(2.7*scale),1.26),at(q+v*(2.7*scale),1.26),1.66*scale,.15,'roof')
-        furniture.beam(at(q,1.35),at(q,2.45),.14,.14,'metal')
-        furniture.beam(at(q-v*(1.1*scale),2.43),at(q+v*(1.1*scale),2.43),.19,.74,'dark')
+        desk.beam(at(q-v*(2.6*scale),.68),at(q+v*(2.6*scale),.68),1.42*scale,1.10,'wood')
+        desk.beam(at(q-v*(2.7*scale),1.26),at(q+v*(2.7*scale),1.26),1.66*scale,.15,'roof')
+        desk.beam(at(q,1.35),at(q,2.45),.14,.14,'metal')
+        desk.beam(at(q-v*(1.1*scale),2.43),at(q+v*(1.1*scale),2.43),.19,.74,'dark')
         if index==0:
             for r in (-1.55,1.55):
                 x = q + v*(r*scale) - u*(.4*scale)
-                furniture.beam(at(x,1.30),at(x,1.7),.14,.1,'shadow')
-                furniture.beam(at(x-v*.28,1.7),at(x+v*.28,1.7),.10,.41,'dark')
+                desk.beam(at(x,1.30),at(x,1.7),.14,.1,'shadow')
+                desk.beam(at(x-v*.28,1.7),at(x+v*.28,1.7),.10,.41,'dark')
         for row in ((-2.45,0,2.45) if index==0 else (-1.25,1.25)):
             a = p + (v*row-u*5.7)*scale
             furniture.beam(at(a-u*2*scale,.42),at(a+u*2*scale,.42),.23*scale,.17,'metal')
@@ -524,7 +639,9 @@ def terminal(parent, code, feature, shape, pivot, apron, compact=False):
     identity = feature['id']
     group = parent if shape.area < 2000 else collection(parent,'Terminal_'+identity)
     roof, walls, frame, floor, fittings, bridges = [Part() for _ in range(6)]
+    portal, signs, desk = Part(), Part(), Part()
     star = code=='PKX' and identity=='r12731810'
+    service_room = identity.startswith('ga-study-')
     large = shape.area > 8000
     h = feature.get('heightM') or (28 if star else 18 if large else 9)
     style = sum((k+1)*ord(c) for k,c in enumerate(code+identity))%5
@@ -538,6 +655,7 @@ def terminal(parent, code, feature, shape, pivot, apron, compact=False):
     coastal = compact and code=='FOC' and large
     arch = compact and code=='LHR' and identity=='r334919'
     trim = 'copper' if capital else 'jade' if coastal else 'clerestory' if arch else None
+    accent = trim or ('jade','amber','copper','clerestory','gold')[style]
     ridge_pitch = 55+10*style
     rise = min(h*.11,2.6)
     def height(p):
@@ -565,6 +683,7 @@ def terminal(parent, code, feature, shape, pivot, apron, compact=False):
                 return h+rise*(cos(r/67)+.38*sin(phase))
             return h+rise*(.7*cos(phase)+1.85*exp(-(r/124)**2))
         return h - 1 + (1.65 if large else .55)*cos(q.dot(u)*(2*pi/86)) + 2*exp(-(r/148)**2)
+    entrance(shape,apron,height,portal,accent)
     floor.area(shape,.10,'tile')
     usable = shape.buffer(-5)
     geo.prepare(usable)
@@ -587,6 +706,19 @@ def terminal(parent, code, feature, shape, pivot, apron, compact=False):
     gates = []
     for g in polygons(shape):
         ring = list(geo.orient_polygons(g).exterior.coords)
+        if service_room:
+            # The close-up view exposes the end caps at each freestanding corner.
+            for i,p in enumerate(map(xy,ring[:-1])):
+                prior = xy(ring[i-1 if i else -2])
+                following = xy(ring[i+1])
+                before = -normal((p-prior).normalized())
+                after = -normal((following-p).normalized())
+                if before.cross(after).z<=0:
+                    continue
+                a,b = p+before*.92,p+after*.92
+                top = height(p)
+                roof.face('roof',at(p,top),at(a,top),at(b,top))
+                roof.face('metal',at(a,top-.6),at(b,top-.6),at(b,top),at(a,top))
         for a,b in pairs(ring):
             a,b = xy(a),xy(b)
             length = (b-a).length
@@ -602,7 +734,15 @@ def terminal(parent, code, feature, shape, pivot, apron, compact=False):
                     walls.face(paint,at(p,-.64 if lo==0 else z1*lo),at(q,-.64 if lo==0 else z2*lo),
                                at(q,z2*hi),at(p,z1*hi))
                 if compact:
-                    if length>1.1:
+                    if service_room:
+                        # Narrower glazing modules with a recessed transom strip.
+                        for f in (0,.5):
+                            base = p.lerp(q,f)
+                            high = height(base)
+                            walls.beam(at(base,-.6),at(base,high-.39),.19,.19,'silver')
+                        a0,b0 = p+normal_out*.09,q+normal_out*.09
+                        walls.beam(at(a0,z1*.74),at(b0,z2*.74),.22,.16,'metal')
+                    elif length>1.1:
                         point = p+normal_out*.12
                         end = point+(q-p).normalized()*(.48 if i%3==0 else .23)
                         walls.face('silver',at(point,0),at(end,0),at(end,z1*.94),at(point,z1*.94))
@@ -653,6 +793,17 @@ def terminal(parent, code, feature, shape, pivot, apron, compact=False):
                     half = n*width/2
                     roof.face(paint,at(r-half,height(r)+.48),at(s-half,height(s)+.48),
                               at(s+half,height(s)+.48),at(r+half,height(r)+.48))
+                    if service_room:
+                        # Fit the skylight curb down into the curved roof and
+                        # support the visible glass with cross members.
+                        for sign in (-1,1):
+                            a0,b0 = r+sign*half,s+sign*half
+                            roof.beam(at(a0,height(r)+.02),at(b0,height(s)+.02),.14,1.03,'silver')
+                        for mark in (r,s):
+                            roof.beam(at(mark-half,height(mark)+.02),at(mark+half,height(mark)+.02),.15,1.03,'metal')
+                        mid = (r+s)/2
+                        roof.beam(at(mid-half,(height(r)+height(s))/2+.5),
+                                  at(mid+half,(height(r)+height(s))/2+.5),.10,.1,'silver')
                     continue
                 roof.beam(at(r,height(r)+.45),at(s,height(s)+.45),width,.32,paint)
                 if width>2:
@@ -706,7 +857,7 @@ def terminal(parent, code, feature, shape, pivot, apron, compact=False):
     # Public-space study. No assertion is made about actual internal circulation.
     bay = None
     if compact:
-        bay = compact_hall(shape,u,v,height,frame,floor,fittings,style,trim)
+        bay = compact_hall(shape,u,v,height,frame,floor,fittings,desk,signs,style,accent)
     else:
         for i in column_grid(shape):
             for j in column_grid(shape):
@@ -728,14 +879,14 @@ def terminal(parent, code, feature, shape, pivot, apron, compact=False):
                 q = p+u*8
                 if not geo.contains_xy(usable,q.x,q.y):
                     continue
-                fittings.beam(at(q-v*3,.65),at(q+v*3,.65),1.6,1.1,'wood')
-                fittings.beam(at(q-v*3,1.3),at(q+v*3,1.3),1.9,.20,'roof')
+                desk.beam(at(q-v*3,.65),at(q+v*3,.65),1.6,1.1,'wood')
+                desk.beam(at(q-v*3,1.3),at(q+v*3,1.3),1.9,.20,'roof')
                 for k in (-2,0,2):
                     pt = q+v*k-u*.4
-                    fittings.beam(at(pt-v*.30,1.64),at(pt+v*.30,1.64),.14,.45,'dark')
-                    fittings.beam(at(pt,1.32),at(pt,1.58),.10,.11,'shadow')
-                fittings.beam(at(q,1.4),at(q,3.2),.18,.18,'metal')
-                fittings.beam(at(q-v*1.2,3.1),at(q+v*1.2,3.1),.36,1.2,'dark')
+                    desk.beam(at(pt-v*.30,1.64),at(pt+v*.30,1.64),.14,.45,'dark')
+                    desk.beam(at(pt,1.32),at(pt,1.58),.10,.11,'shadow')
+                desk.beam(at(q,1.4),at(q,3.2),.18,.18,'metal')
+                desk.beam(at(q-v*1.2,3.1),at(q+v*1.2,3.1),.36,1.2,'dark')
                 for row in (-3,0,3):
                     r = p-u*7+v*row
                     if geo.contains_xy(usable,r.x,r.y):
@@ -747,11 +898,17 @@ def terminal(parent, code, feature, shape, pivot, apron, compact=False):
                             pt = r+u*((k-2.5)*.68)
                             fittings.beam(at(pt-u*.31,.56),at(pt+u*.31,.56),.65,.17,'chair')
                             fittings.beam(at(pt-u*.31+v*.31,.93),at(pt+u*.31+v*.31,.93),.15,.62,'glass')
+        target = furnished_target(shape,code)
+        if target is not None:
+            p = target+u*4.1-v*1.7
+            if shape.boundary.distance(geo.Point(p.x,p.y))>7:
+                concourse(p,u,v,1,height,floor,signs,desk,accent,full=True)
     shells = []
-    for part,key in ((walls,'Facade'),(roof,'Roof'),(frame,'Trusses'),(floor,'Floor'),(fittings,'Furnishings'),(bridges,'Boarding')):
+    for part,key in ((walls,'Facade'),(roof,'Roof'),(frame,'Trusses'),(floor,'Floor'),(fittings,'Furnishings'),
+                     (portal,'Portal'),(signs,'Wayfinding'),(desk,'CheckIn'),(bridges,'Boarding')):
         obj = part.make(group,'Terminal_'+identity+'_'+key,pivot,feature_id=identity,
                         design='Illustrative architectural study',source_name=feature.get('name',''))
-        if obj and key in ('Facade','Roof'):
+        if obj and key in ('Facade','Roof','Portal'):
             shells.append(obj)
     if shells and bay is not None:
         local = bay-pivot
@@ -1010,7 +1167,7 @@ def main():
         for key,items in shells.items():
             pivot = items[0].location.copy()
             inside = [obj for obj in group.all_objects if obj.get('feature_id')==key
-                      and obj.name.endswith(('_Floor','_Trusses','_Furnishings'))]
+                      and obj.name.endswith(INTERIOR_SUFFIXES)]
             for obj in items+inside:
                 obj.location = (0,0,0)
             select(items)

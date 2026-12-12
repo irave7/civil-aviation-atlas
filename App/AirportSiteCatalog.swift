@@ -40,6 +40,7 @@ struct AirportSiteCatalog: Decodable {
 
     static func terminalNote(_ id: String) -> String? {
         switch terminalKind(id) {
+        case "generalIllustrative": "通航服务室布局示意"
         case "illustrative": "航站楼布局示意"
         case "inferred": "航站楼用途推定"
         default: nil

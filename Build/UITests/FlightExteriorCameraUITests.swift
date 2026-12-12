@@ -8,6 +8,25 @@ final class FlightExteriorCameraUITests: XCTestCase {
     }
 
     #if !MAINLAND_DISTRIBUTION
+    func testFlightTerrainTransition() {
+        let app = XCUIApplication()
+        for checkpoint in ["terrain", "enroute", "inbound"] {
+            app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
+                                   "-atlas.qa.flight", checkpoint, "-atlas.qa.full", "YES", "-atlas.flight.relief", "YES"]
+            app.launch()
+            XCUIDevice.shared.orientation = checkpoint == "enroute" ? .landscapeLeft : .portrait
+            let view = item("simulator-exterior-view", in: app)
+            let name = checkpoint == "enroute" ? "离线三维地形" : "地形重建"
+            wait(for: "地形就绪", timeout: 40) {
+                view.exists && view.label.contains(name) && view.value as? String != "正在载入三维模型"
+            }
+            screenshot("三维地形 · " + checkpoint)
+            XCTAssertTrue(app.frame.insetBy(dx: -1, dy: -1).contains(view.frame), "画面 \(view.frame) 窗口 \(app.frame)")
+            app.terminate()
+        }
+        XCUIDevice.shared.orientation = .portrait
+    }
+
     func testPausedClimbRotation() {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",

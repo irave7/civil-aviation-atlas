@@ -42,7 +42,7 @@ def pack(target, files, prefix):
 
 def generate(target):
     profiles = read(planes/'aircraft-manifest.json')
-    assert len(profiles) == len({p['id'] for p in profiles}) == 28
+    assert len(profiles) == len({p['id'] for p in profiles}) == 49
     for p in profiles:
         assert sum(p['seatsByDeck']) == p['seatCount']
         assert (p['deckCount']==2) == bool(p.get('upperInteriorCamera'))
@@ -59,6 +59,9 @@ def generate(target):
     by_id = {r['id']:r for r in coverage}
     assert len(by_id)==len(coverage)
     assert set(demo) == {a for a in by_id if by_id[a]['status']=='missing'}
+    general = read(catalog/'airport-ga-illustrations.json')['airports']
+    assert len(general) == 180 and not set(general).intersection(set(by_id) | set(public))
+    demo.update(general)
     directory = read(catalog/'airport-directory-additions.json')['airports']
     all_airports = read(app/'airport-data.json')['airports'] + directory
     assert len(all_airports) == len({a['id'] for a in all_airports})
@@ -68,7 +71,7 @@ def generate(target):
     duplicates = read(site/'BlenderSite-Duplicates.json')
     models = read(site/'manifest.json')['airports']
     bays = read(site/'BlenderSite-Bays.json')
-    assert set(by_id)<=set(models), sorted(set(by_id)-set(models))
+    assert set(by_id) | set(general) <= set(models), sorted((set(by_id) | set(general))-set(models))
     files, extents, kinds = {}, {}, {}
     from math import radians,cos
     references = {a['id']:a for a in all_airports}
@@ -84,7 +87,7 @@ def generate(target):
         rows = {f['id']:f for f in raw if f['kind']=='terminal' and f['area'] and f['id'] not in duplicates.get(a,[])}
         assert set(ids)==set(rows), (a, set(ids)^set(rows))
         assert any(a+'-'+i in bays for i in ids), ('No viewing point', a)
-        kinds[a] = 'illustrative' if a in demo else 'inferred' if any(f.get('provenance')=='inferred' for f in rows.values()) else 'footprint'
+        kinds[a] = 'generalIllustrative' if a in general else 'illustrative' if a in demo else 'inferred' if any(f.get('provenance')=='inferred' for f in rows.values()) else 'footprint'
         for i in ids:
             lat,lon = zip(*rows[i]['points'])
             key = a+'-'+i
@@ -111,8 +114,8 @@ def generate(target):
         dest.writerow(['机场ID','名称','范围','外观依据','内外模型组数','候机区视点数','Blender 工程'])
         for a in sorted(models):
             r=references[a]
-            dest.writerow([a,r.get('localizedName') or r['name'],by_id.get(a,{}).get('scope','其他'),
-                           dict(illustrative='布局示意',inferred='建筑用途推定',footprint='公开轮廓')[kinds[a]],
+            dest.writerow([a,r.get('localizedName') or r['name'],by_id.get(a,{}).get('scope','通航' if r.get('civilUse')=='通用机场' else '其他'),
+                           dict(generalIllustrative='通航服务室示意',illustrative='布局示意',inferred='建筑用途推定',footprint='公开轮廓')[kinds[a]],
                            len(models[a]),sum(a+'-'+i in bays for i in models[a]),a+'.blend'])
     print('Models:',len(models),'pairs',len(extents),'viewpoints',len(bays))
     print('Scope:',Counter((by_id[a]['scope'],kinds[a]) for a in by_id))

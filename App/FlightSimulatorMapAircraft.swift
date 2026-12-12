@@ -11,17 +11,20 @@ struct FlightSimulatorAircraftMarker: Equatable {
     let gear: Float
     let flap: Float
     let spoiler: Float
+    var heightMeters: Double = 0
 }
 
 @MainActor
 struct FlightSimulatorMapAircraft: View {
     let marker: FlightSimulatorAircraftMarker
     let heading: Double
+    var overflight = false
+    var mapPitch: Double = 0
 
     @State private var scene: FlightMapAircraftScene?
 
     private var key: FlightMapAircraftScene.Key {
-        .init(profileID: marker.profile.id, palette: marker.livery.palette)
+        .init(profileID: marker.profile.id, palette: marker.livery.palette, detailed: overflight)
     }
 
     var body: some View {
@@ -40,10 +43,10 @@ struct FlightSimulatorMapAircraft: View {
                         content.renderingEffects.motionBlur = .disabled
                         content.add(scene.world)
                         scene.update(heading: heading, pitch: pitch, bank: bank, gear: marker.gear,
-                                     flap: marker.flap, spoiler: marker.spoiler, aspect: aspect)
+                                     flap: marker.flap, spoiler: marker.spoiler, aspect: aspect, mapPitch: mapPitch)
                     } update: { _ in
                         scene.update(heading: heading, pitch: pitch, bank: bank, gear: marker.gear,
-                                     flap: marker.flap, spoiler: marker.spoiler, aspect: aspect)
+                                     flap: marker.flap, spoiler: marker.spoiler, aspect: aspect, mapPitch: mapPitch)
                     }
                     .id(key)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -76,6 +79,7 @@ private final class FlightMapAircraftScene {
     struct Key: Hashable {
         let profileID: String
         let palette: AircraftLivery.Palette
+        let detailed: Bool
     }
 
     let key: Key
@@ -86,11 +90,12 @@ private final class FlightMapAircraftScene {
     private let exterior: FlightAircraftExterior
     private let extent: Float
     private var lastAspect: Float?
+    private var lastTilt: Float?
     private static let fieldOfView: Float = 36
 
     init(key: Key, profile: AircraftProfile, configuration: AircraftConfiguration, livery: AircraftLivery) {
         self.key = key
-        exterior = AircraftModels.makeFlightExterior(aircraft: profile, configuration: configuration, livery: livery, detailed: false)
+        exterior = AircraftModels.makeFlightExterior(aircraft: profile, configuration: configuration, livery: livery, detailed: key.detailed)
         aircraft = exterior.root
         extent = Float(max(profile.wingspanM, profile.lengthM))
         camera.camera = PerspectiveCameraComponent(near: 0.1, far: extent * 8,
@@ -102,7 +107,7 @@ private final class FlightMapAircraftScene {
     }
 
     func update(heading: Double, pitch: Double, bank: Double, gear: Float,
-                flap: Float, spoiler: Float, aspect: Float) {
+                flap: Float, spoiler: Float, aspect: Float, mapPitch: Double) {
         let radians = Float.pi / 180
         let yaw = simd_quatf(angle: -Float(heading + 90) * radians, axis: [0, 1, 0])
         let pitch = simd_quatf(angle: -Float(pitch) * radians, axis: [0, 0, 1])
@@ -110,13 +115,15 @@ private final class FlightMapAircraftScene {
         aircraft.orientation = yaw * pitch * roll
         exterior.update(gear: gear, flap: flap, spoiler: spoiler)
 
-        guard aspect != lastAspect else { return }
+        let tilt = min(60, max(0, Float(mapPitch))) * radians
+        guard aspect != lastAspect || tilt != lastTilt else { return }
+        lastTilt = tilt
         lastAspect = aspect
         let frustum = 2 * tan(Self.fieldOfView * .pi / 360)
         let distance = extent * 1.18 / (frustum * min(1, max(0.4, aspect)))
         let target = SIMD3<Float>(0, extent * 0.012, 0)
-        let direction = simd_normalize(SIMD3<Float>(0, 1, 0.32))
-        camera.look(at: target, from: target + direction * distance, relativeTo: world)
+        let direction = SIMD3<Float>(0, cos(tilt), sin(tilt))
+        camera.look(at: target, from: target + direction * distance, upVector: [0, sin(tilt), -cos(tilt)], relativeTo: world)
     }
 
     private func addLight(at position: SIMD3<Float>, intensity: Float, color: UIColor) {

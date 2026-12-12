@@ -40,3 +40,6 @@ xcuserdata/
 !/Build/illustrate-terminals.py
 !/Build/package-blender.py
 !/Build/check-blender.sh
+!/Build/prepare-flight-relief.py
+!/Build/illustrate-general-airports.py
+!/Build/check-flight-relief.sh

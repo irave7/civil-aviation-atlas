@@ -14,7 +14,7 @@ struct FlightAirfieldFrame {
     @MainActor
     init?(airport: Airport, runway: Runway?, route: FlightGroundRoute?, pose: FlightGroundPose,
           flight: FlightSimulation, altitudeMeters: Double, arriving: Bool) {
-        guard flight.phase != .cruise, altitudeMeters.isFinite, altitudeMeters < 420 else { return nil }
+        guard flight.phase != .cruise, altitudeMeters.isFinite, altitudeMeters < 1_850 else { return nil }
         self.airport = airport
         self.runway = runway
         self.route = route
@@ -70,7 +70,7 @@ struct FlightAirfieldFrame {
                 let t = min(1, max(0, (value - start) / (end - start)))
                 return 1 - t * t * (3 - 2 * t)
             }
-            visibility = remaining(altitudeMeters, from: 75, to: 420) * remaining(outside, from: 1_400, to: 5_500)
+            visibility = remaining(altitudeMeters, from: 530, to: 1_850) * remaining(outside, from: 7_500, to: 19_000)
         }
         guard visibility > 0 else { return nil }
     }

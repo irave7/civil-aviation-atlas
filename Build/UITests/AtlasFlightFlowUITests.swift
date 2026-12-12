@@ -28,10 +28,10 @@ final class AtlasFlightFlowUITests: XCTestCase {
         tap(mode.buttons["手动操纵"].firstMatch, named: "手动操纵", in: app, scrolls: true)
         tap("exploration-simulator-start", in: app)
         wait(for: control("simulator-phase", in: app), labelContaining: "出发 SHA")
-        let throttle = app.sliders["simulator-throttle"].firstMatch
+        let throttle = control("simulator-throttle", in: app)
         reveal(throttle, in: app)
         XCTAssertTrue(throttle.isHittable && throttle.isEnabled)
-        throttle.adjust(toNormalizedSliderPosition: 0.4)
+        throttle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.49)).tap()
         let accelerated = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             guard throttle.exists, let value = throttle.value as? String,
                   let percent = Int(value.prefix(while: \.isNumber)) else { return false }
